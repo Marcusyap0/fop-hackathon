@@ -1,5 +1,7 @@
 package pricehikealert;
 
+import java.io.IOException;
+
 /**
  * Store - holds all the shop's data in plain arrays, each with its own counter,
  * plus the owner's settings. Every screen (text menu or GUI) works through this class.
@@ -31,6 +33,20 @@ public class Store {
     private double targetMarginPercent = 20;
     /** A product is alerted when its latest cost is this many percent above its earlier average. */
     private double alertThresholdPercent = 10;
+
+    /** Where the data is saved; null means "do not save" (used by tests). */
+    private FileManager files;
+
+    /** Creates an empty store that is never saved to disk. */
+    public Store() {
+        this.files = null;
+    }
+
+    /** Creates a store, loads it from the FileManager's files, and saves there after every change. */
+    public Store(FileManager files) {
+        this.files = files;
+        files.loadAll(this);
+    }
 
     // ---------- finding things (linear search with a loop) ----------
 
@@ -118,6 +134,158 @@ public class Store {
         }
         sales[saleCount] = record;
         saleCount++;
+    }
+
+    // ---------- business rules (used by the text menu and the GUI) ----------
+
+    /** Returns today's date as text, e.g. "2026-12-02". */
+    private String today() {
+        return java.time.LocalDate.now().toString();
+    }
+
+    /**
+     * Checks a piece of text typed by the user: it must not be empty and must not contain "|",
+     * because "|" separates the fields in the data files.
+     */
+    public static void checkText(String label, String value) throws InvalidInputException {
+        if (value == null || value.trim().length() == 0) {
+            throw new InvalidInputException(label + " cannot be empty.");
+        }
+        if (value.indexOf(FileManager.SEPARATOR) >= 0) {
+            throw new InvalidInputException(label + " cannot contain the character |");
+        }
+    }
+
+    /** Throws PermissionDeniedException unless the user is allowed to manage pricing. */
+    private void requirePricingPermission(User user, String action) throws PermissionDeniedException {
+        if (!user.canManagePricing()) {
+            throw new PermissionDeniedException("Only the Owner can " + action + ".");
+        }
+    }
+
+    /** Returns the product with this ID, or throws InvalidInputException if it does not exist. */
+    public Product getProduct(String id) throws InvalidInputException {
+        Product product = findProduct(id);
+        if (product == null) {
+            throw new InvalidInputException("No product with ID " + id + ".");
+        }
+        return product;
+    }
+
+    /** Returns the supplier with this ID, or throws InvalidInputException if it does not exist. */
+    public Supplier getSupplier(String id) throws InvalidInputException {
+        Supplier supplier = findSupplier(id);
+        if (supplier == null) {
+            throw new InvalidInputException("No supplier with ID " + id + ".");
+        }
+        return supplier;
+    }
+
+    /** Returns the user if the username and password match, otherwise throws. */
+    public User login(String username, String password) throws InvalidInputException {
+        User user = findUser(username);
+        if (user == null || !user.checkPassword(password)) {
+            throw new InvalidInputException("Wrong username or password.");
+        }
+        return user;
+    }
+
+    /**
+     * Records a delivery from a supplier: saves the purchase and adds the units to stock.
+     * Anyone (Owner or Staff) may do this.
+     */
+    public void recordPurchase(String productId, String supplierId, int quantity, double unitCost)
+            throws InvalidInputException, InvalidPriceException, IOException {
+        Product product = getProduct(productId);
+        getSupplier(supplierId);
+        if (quantity <= 0) {
+            throw new InvalidInputException("Quantity must be more than 0.");
+        }
+        if (unitCost <= 0) {
+            throw new InvalidPriceException("Unit cost must be more than RM0.");
+        }
+        addPurchaseRecord(new PurchaseRecord(product.getId(), supplierId.toUpperCase(), quantity, unitCost, today()));
+        product.addStock(quantity);
+        save();
+    }
+
+    /**
+     * Records a sale at the product's current selling price.
+     * Throws InsufficientStockException if there is not enough stock.
+     */
+    public SaleRecord recordSale(String productId, int quantity)
+            throws InvalidInputException, InsufficientStockException, IOException {
+        Product product = getProduct(productId);
+        if (quantity <= 0) {
+            throw new InvalidInputException("Quantity must be more than 0.");
+        }
+        if (saleCount == MAX_RECORDS) {
+            throw new InvalidInputException("Sales history is full (limit " + MAX_RECORDS + ").");
+        }
+        product.removeStock(quantity); // throws if not enough stock, before anything is changed
+        SaleRecord sale = new SaleRecord(product.getId(), quantity, product.getSellingPrice(), today());
+        addSaleRecord(sale);
+        save();
+        return sale;
+    }
+
+    /** Owner only: adds a new product with zero stock. */
+    public void createProduct(User user, String id, String name, double sellingPrice)
+            throws PermissionDeniedException, InvalidInputException, InvalidPriceException,
+            DuplicateIdException, IOException {
+        requirePricingPermission(user, "add products");
+        checkText("Product ID", id);
+        checkText("Product name", name);
+        if (sellingPrice <= 0) {
+            throw new InvalidPriceException("Selling price must be more than RM0.");
+        }
+        addProduct(new Product(id.trim().toUpperCase(), name.trim(), sellingPrice, 0));
+        save();
+    }
+
+    /** Owner only: adds a new supplier. */
+    public void createSupplier(User user, String id, String name, String contact)
+            throws PermissionDeniedException, InvalidInputException, DuplicateIdException, IOException {
+        requirePricingPermission(user, "add suppliers");
+        checkText("Supplier ID", id);
+        checkText("Supplier name", name);
+        checkText("Contact", contact);
+        addSupplier(new Supplier(id.trim().toUpperCase(), name.trim(), contact.trim()));
+        save();
+    }
+
+    /** Owner only: changes a product's selling price. */
+    public void changeSellingPrice(User user, String productId, double newPrice)
+            throws PermissionDeniedException, InvalidInputException, InvalidPriceException, IOException {
+        requirePricingPermission(user, "change selling prices");
+        Product product = getProduct(productId);
+        if (newPrice <= 0) {
+            throw new InvalidPriceException("Selling price must be more than RM0.");
+        }
+        product.setSellingPrice(newPrice);
+        save();
+    }
+
+    /** Owner only: sets the target margin (0 to 99%) and the alert threshold (more than 0%). */
+    public void updateSettings(User user, double targetMarginPercent, double alertThresholdPercent)
+            throws PermissionDeniedException, InvalidPriceException, IOException {
+        requirePricingPermission(user, "change the target margin and alert threshold");
+        if (targetMarginPercent < 0 || targetMarginPercent >= 100) {
+            throw new InvalidPriceException("Target margin must be from 0% to below 100%.");
+        }
+        if (alertThresholdPercent <= 0 || alertThresholdPercent > 1000) {
+            throw new InvalidPriceException("Alert threshold must be more than 0% and at most 1000%.");
+        }
+        this.targetMarginPercent = targetMarginPercent;
+        this.alertThresholdPercent = alertThresholdPercent;
+        save();
+    }
+
+    /** Writes everything to the data files, if this store was opened with a FileManager. */
+    public void save() throws IOException {
+        if (files != null) {
+            files.saveAll(this);
+        }
     }
 
     // ---------- getters for the arrays and counters ----------

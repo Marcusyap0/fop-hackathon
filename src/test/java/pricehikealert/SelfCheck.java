@@ -1,0 +1,123 @@
+package pricehikealert;
+
+/**
+ * SelfCheck - runs every business rule against the demo data and prints PASS or FAIL.
+ * It uses a Store with no FileManager, so the real data files are never changed.
+ * Run it after any change to Store or ProfitAnalyzer.
+ */
+public class SelfCheck {
+
+    private static int passed = 0;
+    private static int failed = 0;
+
+    public static void main(String[] args) throws Exception {
+        Store store = new Store();
+        new FileManager("data").loadAll(store);
+        ProfitAnalyzer analyzer = new ProfitAnalyzer(store);
+        User owner = store.findUser("owner");
+        User staff = store.findUser("staff");
+
+        // Calculations
+        check("latest cost of P001 is 28.50", near(analyzer.getLatestCost("P001"), 28.5));
+        check("margin of P001 is 13.37%", near(analyzer.getMarginPercent(store.findProduct("P001")), 13.374));
+        check("P004 margin is above 20% target", !analyzer.isBelowTarget(store.findProduct("P004")));
+        check("3 alerts in demo data (P001, P002, P005)", analyzer.getAllAlerts().length == 3);
+        check("P003 (+2.3%) has no alert", analyzer.checkForAlert(store.findProduct("P003")) == null);
+        check("P006 (only 1 purchase) has no alert", analyzer.checkForAlert(store.findProduct("P006")) == null);
+        check("P001 rise is 14.0%", near(analyzer.checkForAlert(store.findProduct("P001")).getIncreasePercent(), 14.0));
+        check("suggested price for cost 28.50 at 20% is 35.625", near(analyzer.suggestPrice(28.5, 20), 35.625));
+        check("P001 has latest prices from 2 suppliers", analyzer.getLatestPricePerSupplier("P001").length == 2);
+
+        // Exceptions
+        try {
+            analyzer.suggestPrice(28.5, 100);
+            check("target margin 100% rejected", false);
+        } catch (InvalidPriceException e) {
+            check("target margin 100% rejected", true);
+        }
+        try {
+            store.changeSellingPrice(staff, "P001", 40);
+            check("Staff cannot change price", false);
+        } catch (PermissionDeniedException e) {
+            check("Staff cannot change price", near(store.findProduct("P001").getSellingPrice(), 32.9));
+        }
+        try {
+            store.recordSale("P006", 99);
+            check("selling more than stock rejected", false);
+        } catch (InsufficientStockException e) {
+            check("selling more than stock rejected, stock unchanged",
+                    store.findProduct("P006").getStock() == 15 && store.getSaleCount() == 5);
+        }
+        try {
+            store.recordPurchase("P001", "S001", 10, -3);
+            check("negative cost rejected", false);
+        } catch (InvalidPriceException e) {
+            check("negative cost rejected", store.getPurchaseCount() == 21);
+        }
+        try {
+            store.createProduct(owner, "p001", "Another Milo", 10);
+            check("duplicate product ID rejected", false);
+        } catch (DuplicateIdException e) {
+            check("duplicate product ID rejected (case ignored)", true);
+        }
+        try {
+            store.createProduct(owner, "P099", "Bad|Name", 10);
+            check("name with | rejected", false);
+        } catch (InvalidInputException e) {
+            check("name with | rejected", true);
+        }
+        try {
+            store.recordSale("P999", 1);
+            check("unknown product rejected", false);
+        } catch (InvalidInputException e) {
+            check("unknown product rejected", true);
+        }
+        try {
+            store.login("owner", "wrong");
+            check("wrong password rejected", false);
+        } catch (InvalidInputException e) {
+            check("wrong password rejected", true);
+        }
+
+        // Normal actions
+        store.recordSale("P001", 2);
+        check("sale lowers stock 40 -> 38", store.findProduct("P001").getStock() == 38 && store.getSaleCount() == 6);
+        store.recordPurchase("P006", "S001", 5, 11.0);
+        check("purchase raises stock 15 -> 20", store.findProduct("P006").getStock() == 20);
+        check("P006 not alerted (10.50 -> 11.00 is +4.8%, below 10%)",
+                analyzer.checkForAlert(store.findProduct("P006")) == null);
+        store.updateSettings(owner, 25, 4);
+        check("with 4% threshold P006 (+4.8%) is alerted", analyzer.checkForAlert(store.findProduct("P006")) != null);
+
+        // Boundary: exactly at the threshold is NOT an alert, just above it is.
+        Store small = new Store();
+        small.addProduct(new Product("X1", "Test", 20, 0));
+        small.addSupplier(new Supplier("S1", "Test supplier", "-"));
+        for (int i = 0; i < 3; i++) {
+            small.addPurchaseRecord(new PurchaseRecord("X1", "S1", 1, 10.0, "2026-01-01"));
+        }
+        small.addPurchaseRecord(new PurchaseRecord("X1", "S1", 1, 11.0, "2026-01-02"));
+        ProfitAnalyzer smallAnalyzer = new ProfitAnalyzer(small);
+        check("exactly +10% is not an alert", smallAnalyzer.checkForAlert(small.findProduct("X1")) == null);
+        small.addPurchaseRecord(new PurchaseRecord("X1", "S1", 1, 11.2, "2026-01-03"));
+        check("only the 3 purchases before the latest are averaged (10,10,11 -> 11.2 is +7.7%)",
+                smallAnalyzer.checkForAlert(small.findProduct("X1")) == null);
+
+        System.out.println();
+        System.out.println(passed + " passed, " + failed + " failed");
+    }
+
+    private static boolean near(double a, double b) {
+        return Math.abs(a - b) < 0.01;
+    }
+
+    private static void check(String name, boolean ok) {
+        if (ok) {
+            passed++;
+            System.out.println("PASS  " + name);
+        } else {
+            failed++;
+            System.out.println("FAIL  " + name);
+        }
+    }
+}
