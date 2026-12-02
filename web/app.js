@@ -94,6 +94,37 @@ function showError(e) {
   toast("error", e.message || "Something went wrong.", e.error || "Error");
 }
 
+// ---------- count-up animation ----------
+
+const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+// Rolls a figure like "RM203.00", "+14.0%" or "3" up from 0. It only changes what is shown while it runs;
+// the last frame puts back Java's exact text.
+function countUp(el, delay) {
+  const text = el.textContent;
+  const m = text.match(/^(\D*?)(\d+(?:\.\d+)?)(.*)$/);
+  if (!m || calm.matches) return;
+  const target = parseFloat(m[2]);
+  const decimals = (m[2].split(".")[1] || "").length;
+  const time = 900;
+  let start = null;
+  el.textContent = m[1] + (0).toFixed(decimals) + m[3];
+  const step = (now) => {
+    if (start === null) start = now + (delay || 0);
+    const t = Math.min(1, Math.max(0, (now - start) / time));
+    const eased = 1 - Math.pow(1 - t, 3);
+    el.textContent = t < 1 ? m[1] + (target * eased).toFixed(decimals) + m[3] : text;
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// Plays once per visit: the key figures and the rise in each table row.
+let homeCounted = false;
+function countFigures(root) {
+  root.querySelectorAll(".kpi-value, .trow .num").forEach((el, i) => countUp(el, i * 60));
+}
+
 // ---------- login ----------
 
 function showLogin() {
@@ -102,6 +133,8 @@ function showLogin() {
   closeSheet();
   $("app").classList.add("hidden");
   $("login").classList.remove("hidden");
+  countFigures($("login"));
+  homeCounted = false;   // the home figures count up again after the next login
 }
 
 $("loginForm").addEventListener("submit", async (event) => {
@@ -275,6 +308,10 @@ function drawOwnerHome() {
     ${alertsSection("h2")}`;
   bindStats();
   bindAlerts();
+  if (!homeCounted) {
+    homeCounted = true;
+    countFigures($("page"));
+  }
 }
 
 function drawStaffHome() {
@@ -319,14 +356,18 @@ function costChart(a) {
   const grid = [hi, (hi + lo) / 2, lo].map((c) => `<line x1="${left}" x2="${w - right}" y1="${y(c).toFixed(1)}" y2="${y(c).toFixed(1)}" stroke="rgba(23,23,23,.07)"/>
       <text x="${left - 8}" y="${(y(c) + 4).toFixed(1)}" text-anchor="end">${c.toFixed(2)}</text>`).join("");
   const xs = v.map((c, i) => `<text x="${x(i).toFixed(1)}" y="${h - 8}" text-anchor="${i === 0 ? "start" : i === last ? "end" : "middle"}">${i === last ? "Latest" : "#" + (i + 1)}</text>`).join("");
-  const dots = v.map((c, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(c).toFixed(1)}" r="${i === last ? 4 : 3}" fill="${i === last ? "#c73a16" : "#fff"}" stroke="${i === last ? "#c73a16" : "#a3a3a3"}" stroke-width="1.5"/>`).join("");
+  // Animation timing (seconds): the earlier deliveries draw first, then the hike rises to the latest cost.
+  const drawTime = 0.7, hikeAt = 0.75, hikeTime = 0.55;
+  const dots = v.map((c, i) => `<circle class="pt ${i === last ? "now" : ""}" style="animation-delay:${i === last ? hikeAt + hikeTime : i * drawTime / Math.max(1, last - 1)}s"
+      cx="${x(i).toFixed(1)}" cy="${y(c).toFixed(1)}" r="${i === last ? 4 : 3}" fill="${i === last ? "#c73a16" : "#fff"}" stroke="${i === last ? "#c73a16" : "#a3a3a3"}" stroke-width="1.5"/>`).join("");
+  const riseLabel = `<text class="rise-label" style="animation-delay:${hikeAt + hikeTime}s" x="${(x(last) - 10).toFixed(1)}" y="${(y(v[last]) + 4).toFixed(1)}" text-anchor="end">${esc(a.rise)}</text>`;
   return `<div class="chart">
     <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Cost of the last ${v.length} deliveries: RM${v.map((c) => c.toFixed(2)).join(", RM")}. Earlier average ${esc(a.before)}.">
       ${grid}
       <line x1="${left}" x2="${w - right}" y1="${y(avg).toFixed(1)}" y2="${y(avg).toFixed(1)}" stroke="#525252" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
-      <polyline points="${pts.slice(0, last).join(" ")}" fill="none" stroke="#a3a3a3" stroke-width="2" vector-effect="non-scaling-stroke"/>
-      <polyline points="${pts[last - 1]} ${pts[last]}" fill="none" stroke="#c73a16" stroke-width="2" vector-effect="non-scaling-stroke"/>
-      ${dots}${xs}
+      <polyline class="draw" pathLength="1" style="animation-duration:${drawTime}s" points="${pts.slice(0, last).join(" ")}" fill="none" stroke="#a3a3a3" stroke-width="2"/>
+      <polyline class="draw" pathLength="1" style="animation-delay:${hikeAt}s;animation-duration:${hikeTime}s" points="${pts[last - 1]} ${pts[last]}" fill="none" stroke="#c73a16" stroke-width="2"/>
+      ${dots}${riseLabel}${xs}
     </svg></div>
     <div class="chart-legend"><span><i></i>Cost per delivery (RM)</span><span><i class="avg"></i>Average of the 3 before: ${esc(a.before)}</span><span><i class="now"></i>Latest: ${esc(a.latest)}</span></div>`;
 }
