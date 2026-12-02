@@ -1,0 +1,6 @@
+config.txt
+build/
+dist/
+nbproject/private/
+out/
+.DS_Store
