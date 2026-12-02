@@ -23,7 +23,7 @@ public class NegotiationAssistant {
     private static final String[] LANGUAGE_INSTRUCTIONS = {
         "Bahasa Melayu",
         "English",
-        "casual Malaysian WhatsApp style (Manglish: English mixed with Malay words, like a real shop owner texting)"
+        "casual Malaysian WhatsApp Manglish: mostly English sentences with some Malay words mixed in (e.g. boss, boleh, sikit, lah, tolong), like a real Malaysian shop owner texting"
     };
 
     private Store store;
@@ -62,20 +62,29 @@ public class NegotiationAssistant {
                 oldMargin, newMargin, store.getTargetMarginPercent());
         prompt = prompt + "Units sold so far: " + analyzer.getUnitsSold(p.getId()) + "\n";
 
-        PurchaseRecord[] bySupplier = analyzer.getLatestPricePerSupplier(p.getId());
-        if (bySupplier.length > 1) {
-            prompt = prompt + "Latest price from each supplier:\n";
-            for (int i = 0; i < bySupplier.length; i++) {
-                Supplier s = store.findSupplier(bySupplier[i].getSupplierId());
-                String name = (s == null) ? bySupplier[i].getSupplierId() : s.getName();
-                prompt = prompt + String.format("- %s: RM%.2f on %s%n", name, bySupplier[i].getUnitCost(), bySupplier[i].getDate());
-            }
+        // Java decides whether a cheaper supplier exists, so the AI cannot invent one.
+        PurchaseRecord cheapest = analyzer.getCheapestLatestPrice(p.getId());
+        boolean cheaperElsewhere = cheapest != null && latestSupplier != null
+                && !cheapest.getSupplierId().equalsIgnoreCase(latestSupplier.getId())
+                && cheapest.getUnitCost() < alert.getLatestCost();
+        if (cheaperElsewhere) {
+            prompt = prompt + String.format("Another supplier's latest price for this product: RM%.2f (lower than the new cost)%n",
+                    cheapest.getUnitCost());
+        } else {
+            prompt = prompt + "No other supplier has a lower price for this product. Do not mention other suppliers.\n";
         }
 
+        String supplierName = (latestSupplier == null) ? "the supplier" : latestSupplier.getName();
         prompt = prompt + "\nReply in exactly this format and nothing else:\n"
                 + "EXPLAIN: 2-3 short sentences in simple English telling the owner what happened to this product's profit.\n"
-                + "MESSAGE: a short, polite WhatsApp message from the owner to the supplier asking to keep or lower the price, "
-                + "written in " + LANGUAGE_INSTRUCTIONS[languageIndex] + ". Mention the numbers above where useful.";
+                + "MESSAGE: a short, polite WhatsApp message written BY the shop owner TO " + supplierName
+                + ", asking them to keep or lower the price. Rules for the message: "
+                + "start by greeting " + supplierName + " by name; "
+                + "write in " + LANGUAGE_INSTRUCTIONS[languageIndex] + "; "
+                + "mention the old and new cost; "
+                + "only if a lower price from another supplier is given above, mention that price politely, without naming that supplier; "
+                + "never mention the shop's selling price, profit margin or target margin (that is private to the owner); "
+                + "keep it friendly, as a regular customer who wants to keep ordering; at most 5 sentences.";
         return prompt;
     }
 
