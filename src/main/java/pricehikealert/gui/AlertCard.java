@@ -23,8 +23,8 @@ import pricehikealert.Supplier;
 
 /**
  * AlertCard - one price-hike alert on the home page: the cost trend line, the numbers Java
- * worked out, and the AI feature right on the card (pick a language, draft a message to the
- * supplier). If the AI is unavailable, AIServiceException is caught and the card says so;
+ * worked out, and the AI feature right on the card (draft a message to the supplier in the
+ * language chosen once at the top of the home page; MainFrame keeps that choice). If the AI is unavailable, AIServiceException is caught and the card says so;
  * everything else keeps working.
  */
 public class AlertCard extends RoundPanel implements ActionListener {

@@ -27,7 +27,7 @@ calculations stay in Java. Run it locally: right-click `web/WebServer.java` > Ru
 Online it runs on Render from the `Dockerfile` (`render.yaml` sets it up). The API key is given to Render as the
 environment variable `ILMU_API_KEY` and written into `config.txt` when the server starts; it is never in GitHub.
 On the free plan the server sleeps after 15 idle minutes and starts again from the demo data. The Owner's
-"Reset demo data" button (under More) restores the demo data at any time, and AI requests are limited
+"Reset demo data" button (under More on a phone, at the bottom of the sidebar on a computer) restores the demo data at any time, and AI requests are limited
 to 30 per hour to protect the API credit.
 
 Both the web page and the Swing GUI follow `DESIGN.md` (navy + orange "Mesh" style).
