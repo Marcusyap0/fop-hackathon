@@ -49,6 +49,9 @@ public class MainFrame extends JFrame implements ActionListener {
     private Page[] pages = new Page[items.length + 1];   // index = menu item number, 0 = Home
     private JButton logoutButton = Theme.button("Log out", false);
 
+    // Message language for every AI request (index into NegotiationAssistant.LANGUAGES); 2 = Manglish.
+    private int messageLanguage = 2;
+
     private CardLayout cards = new CardLayout();
     private JPanel pageArea = new JPanel(cards);
 
@@ -247,5 +250,13 @@ public class MainFrame extends JFrame implements ActionListener {
 
     public User getUser() {
         return user;
+    }
+
+    public int getMessageLanguage() {
+        return messageLanguage;
+    }
+
+    public void setMessageLanguage(int languageIndex) {
+        messageLanguage = languageIndex;
     }
 }

@@ -46,6 +46,15 @@ const SHORT_LANG = ["Malay", "English", "Manglish"];
 // Shows "20.0" as "20" (display only).
 const pct = (v) => String(v).replace(/\.0$/, "");
 
+// Message language for every AI request (index into NegotiationAssistant.LANGUAGES), remembered on this device.
+let msgLang = Number(localStorage.getItem("msgLang") || 2);
+let selectedAlert = "";   // product ID shown in the detail panel on wide screens
+const aiReplies = {};     // last AI reply per product ID, so it stays when switching alerts
+
+// Wide screens (computer, iPad landscape) get a full sidebar and a two-column home page.
+const wideQuery = window.matchMedia("(min-width: 1024px)");
+const isWide = () => wideQuery.matches;
+
 // Makes text safe to put inside HTML (names typed by visitors could contain "<").
 function esc(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -54,13 +63,18 @@ function esc(text) {
 // Sends one request to the Java server. Throws {error, message} when Java caught an exception.
 async function api(action, params = {}) {
   const body = new URLSearchParams({ ...params, token });
+  // A free server that was asleep can take up to a minute: tell the visitor instead of looking frozen.
+  const slow = action === "ai" ? null : setTimeout(() => toast("info", "The free server may take up to a minute to wake up.", "Still working..."), 1500);
   let res;
   try {
     res = await fetch("/api/" + action, { method: "POST", body });
   } catch (e) {
     throw { error: "Network", message: "Cannot reach the server. Check your connection and try again." };
+  } finally {
+    clearTimeout(slow);
   }
   const json = await res.json();
+  if ($("toast").classList.contains("info")) $("toast").classList.add("hidden");
   if (json.error) {
     if (json.message === "Please log in again.") showLogin();
     throw json;
@@ -143,13 +157,40 @@ const TABS = [
 
 function drawTabs() {
   const active = view.startsWith("item-") ? "more" : view;
-  $("tabs").innerHTML = TABS.map((t) => t.id === "record"
-    ? `<button class="tab tab-record" data-tab="record" type="button"><span class="plus">${icon("plus")}</span>${t.label}</button>`
-    : `<button class="tab ${t.id === active ? "active" : ""}" data-tab="${t.id}" type="button" ${t.id === active ? 'aria-current="page"' : ""}>${icon(t.icon)}${t.label}</button>`).join("");
-  $("tabs").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+  const tab = (id, label, ic, on) => `<button class="tab ${on ? "active" : ""}" data-tab="${id}" type="button" ${on ? 'aria-current="page"' : ""}>${icon(ic)}<span>${label}</span></button>`;
+  const record = `<button class="tab tab-record" data-tab="record" type="button"><span class="plus">${icon("plus")}</span><span>Record</span></button>`;
+  if (!isWide()) {
+    $("tabs").innerHTML = tab("home", "Home", "home", active === "home") + tab("stock", "Stock", "box", active === "stock")
+      + record + tab("more", "More", "grid", active === "more");
+  } else {
+    // Full sidebar: every feature is one click away; Owner tools show a lock for Staff.
+    const item = (n) => {
+      const locked = n > data.allowed;
+      const on = view === "item-" + n;
+      return `<button class="tab ${on ? "active" : ""} ${locked ? "locked" : ""}" data-item="${n}" type="button">${icon(locked ? "lock" : ITEM_ICONS[n])}<span>${esc(data.menu[n - 1])}</span></button>`;
+    };
+    $("tabs").innerHTML = record + tab("home", "Home", "home", active === "home") + tab("stock", "Stock", "box", active === "stock")
+      + `<p class="nav-title">${data.user.owner ? "Owner tools" : "Owner tools (locked)"}</p>`
+      + [4, 5, 6, 7, 8, 9, 10].map(item).join("")
+      + (data.user.owner ? `<button class="tab tab-reset" id="navReset" type="button">${icon("reset")}<span>Reset demo data</span></button>` : "");
+    $("tabs").querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", () => openItem(Number(b.dataset.item))));
+    if (data.user.owner) $("navReset").addEventListener("click", resetDemo);
+  }
+  $("tabs").querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
     if (b.dataset.tab === "record") openRecord("purchase");
     else go(b.dataset.tab);
   }));
+}
+
+async function resetDemo() {
+  try {
+    toast("ok", (await api("reset")).message);
+    Object.keys(aiReplies).forEach((k) => delete aiReplies[k]);
+    selectedAlert = "";
+    await refresh();
+  } catch (e) {
+    showError(e);
+  }
 }
 
 // Changes page and records it in the address bar so the phone's back button works.
@@ -161,6 +202,8 @@ function go(next) {
   window.scrollTo(0, 0);
 }
 
+wideQuery.addEventListener("change", () => { if (data) render(); });
+
 window.addEventListener("popstate", () => {
   view = location.hash.slice(1) || "home";
   if (data) render();
@@ -168,6 +211,7 @@ window.addEventListener("popstate", () => {
 
 function render() {
   if (view.startsWith("item-") && !data.user.owner) view = "more";
+  if (view === "more" && isWide()) view = "home";   // the sidebar already lists everything
   drawTabs();
   if (view === "home") return data.user.owner ? drawOwnerHome() : drawStaffHome();
   if (view === "stock") return drawStock();
@@ -213,21 +257,43 @@ function bindStats() {
 function drawOwnerHome() {
   const d = data.dashboard;
   const products = d.alerts === 1 ? "1 product" : d.alerts + " products";
+  const head = `<h3 class="section"><span>Needs attention <small>${data.alerts.length} alert${data.alerts.length === 1 ? "" : "s"}</small></span>
+    ${data.alerts.length ? languageSeg() : ""}</h3>`;
+  let alertsHtml;
+  if (data.alerts.length === 0) {
+    alertsHtml = alertCards();
+  } else if (isWide()) {
+    if (!data.alerts.some((a) => a.id === selectedAlert)) selectedAlert = data.alerts[0].id;
+    const chosen = data.alerts.find((a) => a.id === selectedAlert);
+    alertsHtml = `<div class="split"><div class="alert-list" role="listbox" aria-label="Price-hike alerts">${data.alerts.map((a) => `
+        <button class="alert-row ${a.id === selectedAlert ? "on" : ""}" type="button" role="option" aria-selected="${a.id === selectedAlert}" data-pick="${esc(a.id)}">
+          <span class="row-main"><b>${esc(a.product)}</b><span>Extra paid ${esc(a.extra)} · ${esc(a.supplier)}</span></span>
+          <span class="badge up">${icon("up")}${esc(a.rise)}</span></button>`).join("")}</div>
+      <div class="detail">${alertCard(chosen, 0)}</div></div>`;
+  } else {
+    alertsHtml = alertCards();
+  }
   $("page").innerHTML = `
-    <section class="hero mesh">
-      <p class="eyebrow">Extra paid because of price hikes</p>
-      <p class="big">${esc(d.extraCost)}</p>
-      <p class="hero-sub">On the latest delivery of ${products}, compared with the deliveries before it.</p>
-    </section>
-    <div class="stats">
-      ${stat(d.alerts, "Price hikes", d.alerts > 0 ? "hot" : "", "item-8")}
-      ${stat(d.belowTarget, "Below " + pct(data.settings.target) + "% target", d.belowTarget > 0 ? "hot" : "", "stock")}
-      ${stat(d.lowStock, "Low stock", d.lowStock > 0 ? "bad" : "", "stock")}
+    <div class="overview">
+      <section class="hero mesh">
+        <p class="eyebrow">Extra paid because of price hikes</p>
+        <p class="big">${esc(d.extraCost)}</p>
+        <p class="hero-sub">On the latest delivery of ${products}, compared with the deliveries before it.</p>
+      </section>
+      <div class="stats">
+        ${stat(d.alerts, "Price hikes", d.alerts > 0 ? "hot" : "", "item-8")}
+        ${stat(d.belowTarget, "Below " + pct(data.settings.target) + "% target", d.belowTarget > 0 ? "hot" : "", "stock")}
+        ${stat(d.lowStock, "Low stock", d.lowStock > 0 ? "bad" : "", "stock")}
+      </div>
     </div>
-    <h3 class="section">Needs attention <small>${data.alerts.length} alert${data.alerts.length === 1 ? "" : "s"}</small></h3>
-    ${alertCards()}`;
+    ${head}${alertsHtml}`;
   bindStats();
+  bindLanguage();
   bindAlertCards();
+  document.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
+    selectedAlert = b.dataset.pick;
+    drawOwnerHome();
+  }));
 }
 
 function drawStaffHome() {
@@ -266,12 +332,23 @@ function sparkline(values, label, id) {
     </svg>`;
 }
 
-function alertCards() {
-  if (data.alerts.length === 0) {
-    return `<div class="card empty"><b>No price hikes right now</b>Every latest delivery is within ${esc(pct(data.settings.threshold))}% of the ones before it.</div>`;
-  }
-  const languages = data.languages.map((l, i) => `<button type="button" role="radio" aria-checked="${i === 2}" data-lang="${i}">${esc(SHORT_LANG[i] || l)}</button>`).join("");
-  return `<div class="cards">` + data.alerts.map((a, i) => `
+// One Malay | English | Manglish switch for every card; the choice is remembered.
+function languageSeg() {
+  return `<div class="seg lang" role="radiogroup" aria-label="Message language">${data.languages.map((l, i) =>
+    `<button type="button" role="radio" aria-checked="${i === msgLang}" data-lang="${i}">${esc(SHORT_LANG[i] || l)}</button>`).join("")}</div>`;
+}
+
+function bindLanguage() {
+  document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => {
+    msgLang = Number(b.dataset.lang);
+    localStorage.setItem("msgLang", msgLang);
+    document.querySelectorAll("[data-lang]").forEach((x) => x.setAttribute("aria-checked", String(Number(x.dataset.lang) === msgLang)));
+    document.querySelectorAll(".ai-go .lang-name").forEach((x) => { x.textContent = SHORT_LANG[msgLang]; });
+  }));
+}
+
+function alertCard(a, i) {
+  return `
     <article class="card alert-card" data-id="${esc(a.id)}">
       <header>
         <div><h4>${esc(a.product)}</h4><p class="muted">Latest delivery from ${esc(a.supplier)}</p></div>
@@ -285,53 +362,65 @@ function alertCards() {
         <div><dt>Margin now</dt><dd>${esc(a.margin)}</dd></div>
         <div><dt>Cheapest latest</dt><dd>${esc(a.cheapest)}</dd></div>
       </dl>
-      <p class="ai-label">Message language</p>
-      <div class="seg" role="radiogroup" aria-label="Message language">${languages}</div>
-      <button class="primary wide ai-go" type="button">${icon("sparkles")} Draft a message to the supplier</button>
-      <div class="ai-out hidden"></div>
-    </article>`).join("") + `</div>`;
+      <button class="primary wide ai-go" type="button">${icon("sparkles")}<span>Draft message in <span class="lang-name">${esc(SHORT_LANG[msgLang])}</span></span></button>
+      <div class="ai-out ${aiReplies[a.id] ? "" : "hidden"}">${aiReplies[a.id] ? replyHtml(aiReplies[a.id]) : ""}</div>
+    </article>`;
+}
+
+function alertCards() {
+  if (data.alerts.length === 0) {
+    return `<div class="card empty"><b>No price hikes right now</b>Every latest delivery is within ${esc(pct(data.settings.threshold))}% of the ones before it.</div>`;
+  }
+  return `<div class="cards">` + data.alerts.map((a, i) => alertCard(a, i)).join("") + `</div>`;
+}
+
+function replyHtml(reply) {
+  if (!reply.ok) return `<div class="ai-fallback"><b>AI is resting right now</b>${esc(reply.fallback)}</div>`;
+  return `<p class="ai-label">What happened</p><p class="explain">${esc(reply.explain)}</p>
+    <div class="bubble-head"><p class="ai-label">Message for the supplier</p>
+    <button class="ghost small copy" type="button">${icon("copy")} Copy</button></div>
+    <div class="bubble">${esc(reply.message)}</div>`;
 }
 
 function bindAlertCards() {
   document.querySelectorAll(".alert-card").forEach((card) => {
-    card.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
-      card.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
-    }));
     card.querySelector(".ai-go").addEventListener("click", () => askAI(card));
+    bindCopy(card);
+  });
+}
+
+function bindCopy(card) {
+  const copy = card.querySelector(".copy");
+  if (!copy) return;
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(aiReplies[card.dataset.id].message);
+      toast("ok", "Copied. Paste it into WhatsApp.");
+    } catch (e) {
+      toast("warn", "Copy is blocked here. Select the text and copy it by hand.");
+    }
   });
 }
 
 async function askAI(card) {
   const button = card.querySelector(".ai-go");
   const out = card.querySelector(".ai-out");
-  const language = card.querySelector('.seg [aria-checked="true"]').dataset.lang;
   button.disabled = true;
-  button.innerHTML = `<span class="thinking"><i></i><i></i><i></i></span> Asking the AI`;
+  button.innerHTML = `<span class="thinking"><i></i><i></i><i></i></span><span>Writing in ${esc(SHORT_LANG[msgLang])}...</span>`;
+  out.classList.remove("hidden");
+  out.innerHTML = `<div class="ai-wait">The AI is reading Java's numbers and writing your message. This takes a few seconds.</div>`;
   try {
-    const reply = await api("ai", { product: card.dataset.id, language });
-    out.classList.remove("hidden");
-    if (reply.ok) {
-      out.innerHTML = `<p class="ai-label">What happened</p><p class="explain">${esc(reply.explain)}</p>
-        <div class="bubble-head"><p class="ai-label">Message for the supplier</p>
-        <button class="icon-btn copy" type="button" aria-label="Copy message">${icon("copy")}</button></div>
-        <div class="bubble">${esc(reply.message)}</div>`;
-      out.querySelector(".copy").addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(reply.message);
-          toast("ok", "Copied. Paste it into WhatsApp.");
-        } catch (e) {
-          toast("warn", "Copy is blocked here. Select the text and copy it by hand.");
-        }
-      });
-      toast("ok", "Done. This reply was saved to ai_log.txt.");
-    } else {
-      out.innerHTML = `<div class="ai-fallback"><b>AI is resting right now</b>${esc(reply.fallback)}</div>`;
-    }
+    const reply = await api("ai", { product: card.dataset.id, language: msgLang });
+    aiReplies[card.dataset.id] = reply;
+    out.innerHTML = replyHtml(reply);
+    bindCopy(card);
+    if (reply.ok) toast("ok", "Done. This reply was saved to ai_log.txt.");
   } catch (e) {
+    out.classList.add("hidden");
     showError(e);
   }
   button.disabled = false;
-  button.innerHTML = `${icon("sparkles")} Draft again`;
+  button.innerHTML = `${icon("sparkles")}<span>Draft again in <span class="lang-name">${esc(SHORT_LANG[msgLang])}</span></span>`;
 }
 
 // ---------- stock ----------
@@ -374,14 +463,7 @@ function drawMore() {
       <span class="row-icon">${icon("reset")}</span><span class="row-main"><b>Reset demo data</b><span>Puts the shop back to how it started</span></span></button></li></ul>` : ""}`;
   document.querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", () => openItem(Number(b.dataset.item))));
   if (owner) {
-    $("reset").addEventListener("click", async () => {
-      try {
-        toast("ok", (await api("reset")).message);
-        await refresh();
-      } catch (e) {
-        showError(e);
-      }
-    });
+    $("reset").addEventListener("click", resetDemo);
   }
 }
 
@@ -439,7 +521,9 @@ const ITEM_PAGES = {
     `<label>Target margin (%) <input name="target" inputmode="decimal" value="${esc(data.settings.target)}"></label>
      <label>Alert threshold (%) <input name="threshold" inputmode="decimal" value="${esc(data.settings.threshold)}"></label>`, "Save settings", "settings"),
   8: () => {
-    subPage("Price-hike alerts", "Latest cost more than " + pct(data.settings.threshold) + "% above the average of the 3 deliveries before it.", alertCards());
+    subPage("Price-hike alerts", "Latest cost more than " + pct(data.settings.threshold) + "% above the average of the 3 deliveries before it.",
+      (data.alerts.length ? `<h3 class="section"><span>Message language</span>${languageSeg()}</h3>` : "") + alertCards());
+    bindLanguage();
     bindAlertCards();
   },
   9: drawReport,

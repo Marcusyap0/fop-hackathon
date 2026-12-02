@@ -94,7 +94,17 @@ public class NegotiationAssistant {
      */
     public String[] explain(CostAlert alert, int languageIndex, User user)
             throws AIServiceException, InvalidInputException {
-        String reply = ai.ask(buildPrompt(alert, languageIndex));
+        String reply = send(buildPrompt(alert, languageIndex));
+        return finishReply(alert, languageIndex, user, reply);
+    }
+
+    /** Sends a prompt built by buildPrompt to the AI (the slow, network part of explain). */
+    public String send(String prompt) throws AIServiceException {
+        return ai.ask(prompt);
+    }
+
+    /** Splits the AI's reply into {explanation, message} and saves it to ai_log.txt. */
+    public String[] finishReply(CostAlert alert, int languageIndex, User user, String reply) {
         String[] parts = splitReply(reply);
         log(user, alert.getProduct(), LANGUAGES[languageIndex], reply);
         return parts;

@@ -36,8 +36,9 @@ import pricehikealert.User;
  * (1) send the web page files in the "web" folder, and
  * (2) answer the page's requests under /api/ by calling the same back-end classes as Swing.
  * The page (JavaScript) only shows data and sends input; every rule and calculation is done here in Java.
- * Replies are JSON text built with String methods. Requests are handled one at a time,
- * so two visitors can never change the shop's arrays at the same moment.
+ * Replies are JSON text built with String methods. Several requests run at once, but every
+ * read or change of the shop's arrays happens inside synchronized (this), so two visitors can
+ * never change them at the same moment. Only the slow AI call runs outside that lock.
  */
 public class WebServer implements HttpHandler {
 
@@ -82,7 +83,10 @@ public class WebServer implements HttpHandler {
         }
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
         server.createContext("/", new WebServer(store, analyzer, reports, assistant));
-        server.start(); // no executor set: requests are handled one at a time
+        // Several requests at once, so one visitor waiting for the AI never freezes the others.
+        // The shop data is still changed by one request at a time (see handle).
+        server.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(8));
+        server.start();
         System.out.println("PriceHikeAlert web version running at http://localhost:" + port
                 + "  (AI key found: " + ai.hasKey() + ")");
     }
@@ -93,9 +97,15 @@ public class WebServer implements HttpHandler {
     public void handle(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
         try {
-            if (path.startsWith("/api/")) {
-                readParams(exchange);
-                sendJson(exchange, 200, handleApi(path.substring(5)));
+            if (path.equals("/api/ai")) {
+                sendJson(exchange, 200, handleAI(exchange));
+            } else if (path.startsWith("/api/")) {
+                String json;
+                synchronized (this) { // one request at a time may read or change the shop's arrays
+                    readParams(exchange);
+                    json = handleApi(path.substring(5));
+                }
+                sendJson(exchange, 200, json);
             } else {
                 sendFile(exchange, path);
             }
@@ -168,9 +178,6 @@ public class WebServer implements HttpHandler {
         }
         if (action.equals("simulate")) {
             return simulate(user);
-        }
-        if (action.equals("ai")) {
-            return askAI(user);
         }
         if (action.equals("reset")) {
             store.resetToDemo(user, DEMO_FOLDER);
@@ -344,23 +351,41 @@ public class WebServer implements HttpHandler {
                 cost, p.getSellingPrice(), analyzer.getMarginPercent(p), target, price, price - p.getSellingPrice()), false);
     }
 
-    /** The AI feature. If the AI is unavailable, the fallback is a normal reply, not an error. */
-    private String askAI(User user) throws Exception {
-        store.checkMenuAccess(user, 11);
-        CostAlert[] alerts = analyzer.getAllAlerts();
-        // Found by product ID, not list position: visitors share one shop, so the list can change.
+    /**
+     * The AI feature. The shop data is read inside the lock, but the slow call to the AI
+     * (several seconds) happens outside it, so other visitors are not kept waiting.
+     * If the AI is unavailable, the fallback is a normal reply, not an error.
+     */
+    private String handleAI(HttpExchange exchange) throws Exception {
         CostAlert chosen = null;
-        for (int i = 0; i < alerts.length; i++) {
-            if (alerts[i].getProduct().getId().equalsIgnoreCase(param("product"))) {
-                chosen = alerts[i];
+        User user;
+        int language;
+        String prompt;
+        synchronized (this) {
+            readParams(exchange);
+            user = currentUser();
+            store.checkMenuAccess(user, 11);
+            // Found by product ID, not list position: visitors share one shop, so the list can change.
+            CostAlert[] alerts = analyzer.getAllAlerts();
+            for (int i = 0; i < alerts.length; i++) {
+                if (alerts[i].getProduct().getId().equalsIgnoreCase(param("product"))) {
+                    chosen = alerts[i];
+                }
             }
-        }
-        if (chosen == null) {
-            throw new InvalidInputException("This product has no price-hike alert any more. Refresh the page.");
+            if (chosen == null) {
+                throw new InvalidInputException("This product has no price-hike alert any more. Refresh the page.");
+            }
+            language = readInt("language", "Language");
+            prompt = assistant.buildPrompt(chosen, language);
         }
         try {
-            String[] reply = assistant.explain(chosen, readInt("language", "Language"), user);
-            return "{\"ok\":true,\"explain\":" + quote(reply[0]) + ",\"message\":" + quote(reply[1]) + "}";
+            // shortcut: the hourly AI limit counter is not locked, so two calls at the same instant
+            // could both pass the last free slot; fine for a demo, lock it if the limit must be exact.
+            String reply = assistant.send(prompt);
+            synchronized (this) {
+                String[] parts = assistant.finishReply(chosen, language, user, reply);
+                return "{\"ok\":true,\"explain\":" + quote(parts[0]) + ",\"message\":" + quote(parts[1]) + "}";
+            }
         } catch (AIServiceException e) {
             return "{\"ok\":false,\"fallback\":" + quote("AI is not available right now: " + e.getMessage()
                     + " Alerts, reports and pricing simulation still work without AI.") + "}";

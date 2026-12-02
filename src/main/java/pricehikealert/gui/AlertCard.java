@@ -11,7 +11,6 @@ import java.awt.event.ActionListener;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -31,12 +30,12 @@ import pricehikealert.Supplier;
 public class AlertCard extends RoundPanel implements ActionListener {
 
     /** Short names for NegotiationAssistant.LANGUAGES, in the same order (index is sent to the AI). */
-    private static final String[] SHORT_LANGUAGES = {"Malay", "English", "Manglish"};
+    public static final String[] SHORT_LANGUAGES = {"Malay", "English", "Manglish"};
 
     private MainFrame app;
     private CostAlert alert;
-    private JComboBox<String> languageBox = new JComboBox<String>(SHORT_LANGUAGES);
-    private JButton askButton = Theme.button("Draft message with AI", true);
+    private JButton askButton = Theme.button(" ", true);
+    private boolean asked = false;
     private JButton copyButton = Theme.button("Copy", false);
     private JLabel explainLabel = Theme.label(" ", Theme.BODY, Theme.INK);
     private JLabel messageLabel = Theme.label(" ", Theme.BODY, Theme.INK);
@@ -99,14 +98,9 @@ public class AlertCard extends RoundPanel implements ActionListener {
         facts.add(fact("CHEAPEST LATEST", cheapestText, false));
         add(fullWidth(facts));
 
-        // AI controls
-        languageBox.setSelectedIndex(2);
-        languageBox.setPreferredSize(new Dimension(130, 40));
-        JPanel controls = new JPanel(new BorderLayout(10, 0));
-        controls.setOpaque(false);
-        controls.add(languageBox, BorderLayout.WEST);
-        controls.add(askButton, BorderLayout.CENTER);
-        add(fullWidth(controls));
+        // AI button; the language is chosen once at the top of the page (MainFrame keeps it)
+        updateLanguage();
+        add(fullWidth(askButton));
         add(fullWidth(status));
         askButton.addActionListener(this);
         copyButton.addActionListener(this);
@@ -166,7 +160,7 @@ public class AlertCard extends RoundPanel implements ActionListener {
         askButton.setEnabled(false);
         askButton.paintImmediately(askButton.getVisibleRect());
         try {
-            String[] reply = app.getAssistant().explain(alert, languageBox.getSelectedIndex(), app.getUser());
+            String[] reply = app.getAssistant().explain(alert, app.getMessageLanguage(), app.getUser());
             explainLabel.setText(wrap(reply[0]));
             messageText = reply[1];
             messageLabel.setText(wrap(reply[1]));
@@ -183,7 +177,8 @@ public class AlertCard extends RoundPanel implements ActionListener {
             status.setForeground(Theme.ERROR);
             status.setText(wrap("InvalidInputException: " + ex.getMessage()));
         }
-        askButton.setText("Draft again with AI");
+        asked = true;
+        updateLanguage();
         askButton.setEnabled(true);
         // let the card grow to fit the reply
         status.setMaximumSize(new Dimension(Integer.MAX_VALUE, status.getPreferredSize().height));
@@ -192,5 +187,10 @@ public class AlertCard extends RoundPanel implements ActionListener {
         results.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
         revalidate();
         repaint();
+    }
+
+    /** Shows the chosen message language on the AI button, e.g. "Draft message in Malay". */
+    public void updateLanguage() {
+        askButton.setText((asked ? "Draft again in " : "Draft message in ") + SHORT_LANGUAGES[app.getMessageLanguage()]);
     }
 }

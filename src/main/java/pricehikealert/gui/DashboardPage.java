@@ -32,6 +32,9 @@ public class DashboardPage extends Page {
     private int nextRow = 0;
     private JButton buyButton = Theme.button("+  Record a purchase", true);
     private JButton sellButton = Theme.button("Record a sale", false);
+    // One language switch for every alert card (Malay | English | Manglish)
+    private JButton[] languageButtons = new JButton[AlertCard.SHORT_LANGUAGES.length];
+    private AlertCard[] cards = new AlertCard[0];
 
     public DashboardPage(MainFrame app) {
         super(app, "Home", app.getUser().canManagePricing()
@@ -48,6 +51,10 @@ public class DashboardPage extends Page {
         body.add(scroll, BorderLayout.CENTER);
         buyButton.addActionListener(this);
         sellButton.addActionListener(this);
+        for (int i = 0; i < languageButtons.length; i++) {
+            languageButtons[i] = Theme.button(AlertCard.SHORT_LANGUAGES[i], false);
+            languageButtons[i].addActionListener(this);
+        }
     }
 
     @Override
@@ -85,7 +92,18 @@ public class DashboardPage extends Page {
         stats.add(stat(low, "Low stock", low > 0 ? Theme.ERROR : Theme.INK));
         addBlock(stats);
 
-        addBlock(section("Needs attention", alerts.length + (alerts.length == 1 ? " alert" : " alerts")));
+        JPanel head = section("Needs attention", alerts.length + (alerts.length == 1 ? " alert" : " alerts"));
+        if (alerts.length > 0) {
+            JPanel switcher = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+            switcher.setOpaque(false);
+            switcher.add(Theme.label("Message language", Theme.SMALL_BOLD, Theme.SLATE));
+            for (int i = 0; i < languageButtons.length; i++) {
+                switcher.add(languageButtons[i]);
+            }
+            head.add(switcher, BorderLayout.EAST);
+            showLanguage();
+        }
+        addBlock(head);
         if (alerts.length == 0) {
             addBlock(emptyCard("No price hikes right now",
                     "Every latest delivery is within " + percent(store.getAlertThresholdPercent()) + " of the ones before it."));
@@ -93,8 +111,10 @@ public class DashboardPage extends Page {
         }
         JPanel grid = new JPanel(new GridLayout(0, 2, 14, 14));
         grid.setOpaque(false);
+        cards = new AlertCard[alerts.length];
         for (int i = 0; i < alerts.length; i++) {
-            grid.add(new AlertCard(app, alerts[i]));
+            cards[i] = new AlertCard(app, alerts[i]);
+            grid.add(cards[i]);
         }
         addBlock(grid);
     }
@@ -174,8 +194,11 @@ public class DashboardPage extends Page {
         JPanel p = new JPanel(new BorderLayout());
         p.setOpaque(false);
         p.setBorder(BorderFactory.createEmptyBorder(20, 2, 10, 2));
-        p.add(Theme.label(title, Theme.HEADING, Theme.INK), BorderLayout.WEST);
-        p.add(Theme.label(note, Theme.SMALL, Theme.SLATE), BorderLayout.EAST);
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        left.setOpaque(false);
+        left.add(Theme.label(title, Theme.HEADING, Theme.INK));
+        left.add(Theme.label(note, Theme.SMALL, Theme.SLATE));
+        p.add(left, BorderLayout.WEST);
         return p;
     }
 
@@ -194,6 +217,25 @@ public class DashboardPage extends Page {
 
     @Override
     public void actionPerformed(ActionEvent e) {
+        for (int i = 0; i < languageButtons.length; i++) {
+            if (e.getSource() == languageButtons[i]) {
+                app.setMessageLanguage(i);
+                showLanguage();
+                for (int c = 0; c < cards.length; c++) {
+                    cards[c].updateLanguage();
+                }
+                return;
+            }
+        }
         app.openRecord(e.getSource() == buyButton);
+    }
+
+    /** Fills the chosen language button navy so the choice is easy to see. */
+    private void showLanguage() {
+        for (int i = 0; i < languageButtons.length; i++) {
+            boolean on = i == app.getMessageLanguage();
+            languageButtons[i].setBackground(on ? Theme.INK : Theme.CANVAS);
+            languageButtons[i].setForeground(on ? Color.WHITE : Theme.INK);
+        }
     }
 }
