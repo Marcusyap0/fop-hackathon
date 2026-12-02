@@ -10,6 +10,9 @@ public class ProfitAnalyzer {
     /** How many earlier purchases are averaged when checking for a price hike. */
     public static final int EARLIER_PURCHASES = 3;
 
+    /** A product with this many units or fewer counts as low stock. */
+    public static final int LOW_STOCK_LEVEL = 5;
+
     private Store store;
 
     public ProfitAnalyzer(Store store) {
@@ -197,6 +200,101 @@ public class ProfitAnalyzer {
             if (store.getSales()[i].getProductId().equalsIgnoreCase(productId)) {
                 total = total + store.getSales()[i].getTotal();
             }
+        }
+        return total;
+    }
+
+    /** Returns the most recent purchase record of this product, or null if it was never bought. */
+    public PurchaseRecord getLatestPurchase(String productId) {
+        PurchaseRecord[] purchases = store.getPurchases();
+        for (int i = store.getPurchaseCount() - 1; i >= 0; i--) {
+            if (purchases[i].getProductId().equalsIgnoreCase(productId)) {
+                return purchases[i];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Extra money paid because of one price hike:
+     * (latest cost - average of the earlier purchases) x quantity of the latest purchase.
+     */
+    public double getExtraCost(CostAlert alert) {
+        PurchaseRecord latest = getLatestPurchase(alert.getProduct().getId());
+        if (latest == null) {
+            return 0;
+        }
+        return (alert.getLatestCost() - alert.getPreviousAverageCost()) * latest.getQuantity();
+    }
+
+    /** Total extra money paid across every current price-hike alert (the dashboard's main number). */
+    public double getTotalExtraCost() {
+        CostAlert[] alerts = getAllAlerts();
+        double total = 0;
+        for (int i = 0; i < alerts.length; i++) {
+            total = total + getExtraCost(alerts[i]);
+        }
+        return total;
+    }
+
+    /**
+     * The unit costs of the last few purchases of this product, oldest first,
+     * for drawing a small cost trend line. Returns fewer values if it was bought fewer times.
+     */
+    public double[] getRecentCosts(String productId, int howMany) {
+        double[] newestFirst = new double[howMany];
+        int count = 0;
+        PurchaseRecord[] purchases = store.getPurchases();
+        for (int i = store.getPurchaseCount() - 1; i >= 0 && count < howMany; i--) {
+            if (purchases[i].getProductId().equalsIgnoreCase(productId)) {
+                newestFirst[count] = purchases[i].getUnitCost();
+                count++;
+            }
+        }
+        double[] oldestFirst = new double[count];
+        for (int i = 0; i < count; i++) {
+            oldestFirst[i] = newestFirst[count - 1 - i];
+        }
+        return oldestFirst;
+    }
+
+    /** Returns true if the product has LOW_STOCK_LEVEL units or fewer left. */
+    public boolean isLowStock(Product product) {
+        return product.getStock() <= LOW_STOCK_LEVEL;
+    }
+
+    /** How many products are low on stock. */
+    public int countLowStock() {
+        int count = 0;
+        for (int i = 0; i < store.getProductCount(); i++) {
+            if (isLowStock(store.getProducts()[i])) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** How many products (that have a cost) are below the owner's target margin. */
+    public int countBelowTarget() {
+        int count = 0;
+        for (int i = 0; i < store.getProductCount(); i++) {
+            Product p = store.getProducts()[i];
+            try {
+                if (hasPurchases(p.getId()) && isBelowTarget(p)) {
+                    count++;
+                }
+            } catch (InvalidInputException e) {
+                // no cost yet: not counted
+            }
+        }
+        return count;
+    }
+
+    /** Total units in stock across all products. */
+    public int getTotalStock() {
+        int total = 0;
+        for (int i = 0; i < store.getProductCount(); i++) {
+            total = total + store.getProducts()[i].getStock();
         }
         return total;
     }

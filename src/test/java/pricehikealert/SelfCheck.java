@@ -28,6 +28,15 @@ public class SelfCheck {
         check("suggested price for cost 28.50 at 20% is 35.625", near(analyzer.suggestPrice(28.5, 20), 35.625));
         check("P001 has latest prices from 2 suppliers", analyzer.getLatestPricePerSupplier("P001").length == 2);
 
+        // Dashboard numbers (worked out by hand from purchases.txt):
+        // Milo (28.50-25.00)x20=70, Minyak (31.90-27.233)x15=70, Telur (15.20-13.10)x30=63 -> 203
+        check("total extra cost from price hikes is RM203.00", near(analyzer.getTotalExtraCost(), 203.0));
+        double[] trend = analyzer.getRecentCosts("P001", 6);
+        check("P001 cost trend has 4 values, oldest first", trend.length == 4 && near(trend[0], 25.0) && near(trend[3], 28.5));
+        check("1 low-stock product (P004 has 4)", analyzer.countLowStock() == 1 && analyzer.isLowStock(store.findProduct("P004")));
+        // P001 13.4%, P002 12.6%, P003 19.0%, P005 13.1% are below 20%
+        check("4 products below 20% target", analyzer.countBelowTarget() == 4);
+
         // Exceptions
         try {
             analyzer.suggestPrice(28.5, 100);
