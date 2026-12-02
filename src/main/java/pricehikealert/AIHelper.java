@@ -23,7 +23,7 @@ public class AIHelper {
     private static final int READ_TIMEOUT_MS = 60000;
 
     private String apiUrl = "https://api.ilmu.ai/v1/chat/completions";
-    private String model = "ilmu-mini-v3.3";
+    private String model = "ilmu-v3.1";
     private String key = "";
 
     /** Reads settings from the config file. A missing file just means "no key". */
