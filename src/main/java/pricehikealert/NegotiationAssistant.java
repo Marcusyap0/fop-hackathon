@@ -1,0 +1,129 @@
+package pricehikealert;
+
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.PrintWriter;
+
+/**
+ * NegotiationAssistant - the program's one AI feature.
+ * It turns a CostAlert (numbers already worked out by ProfitAnalyzer) into a prompt,
+ * asks the AI through AIHelper, splits the reply into an explanation and a message
+ * for the supplier, and logs every reply shown to the user in ai_log.txt.
+ */
+public class NegotiationAssistant {
+
+    /** Languages the owner can pick for the supplier message. */
+    public static final String[] LANGUAGES = {
+        "Bahasa Melayu",
+        "English",
+        "Malaysian WhatsApp mix (Manglish: English mixed with Malay, casual)"
+    };
+
+    private Store store;
+    private ProfitAnalyzer analyzer;
+    private AIHelper ai;
+    private String logPath;
+
+    public NegotiationAssistant(Store store, ProfitAnalyzer analyzer, AIHelper ai, String logPath) {
+        this.store = store;
+        this.analyzer = analyzer;
+        this.ai = ai;
+        this.logPath = logPath;
+    }
+
+    /** Builds the prompt from the alert's numbers. All maths is done here in Java, not by the AI. */
+    public String buildPrompt(CostAlert alert, int languageIndex) throws InvalidInputException {
+        if (languageIndex < 0 || languageIndex >= LANGUAGES.length) {
+            throw new InvalidInputException("Please choose a language from 1 to " + LANGUAGES.length + ".");
+        }
+        Product p = alert.getProduct();
+        double price = p.getSellingPrice();
+        double oldMargin = (price - alert.getPreviousAverageCost()) / price * 100;
+        double newMargin = (price - alert.getLatestCost()) / price * 100;
+        Supplier latestSupplier = findLatestSupplier(p.getId());
+
+        String prompt = "You help the owner of a small Malaysian retail shop. "
+                + "Use ONLY the numbers below; do not calculate new numbers.\n\n";
+        prompt = prompt + "Product: " + p.getName() + "\n";
+        prompt = prompt + String.format("Average cost of the previous purchases: RM%.2f%n", alert.getPreviousAverageCost());
+        prompt = prompt + String.format("Latest cost: RM%.2f (up %.1f%%)%n", alert.getLatestCost(), alert.getIncreasePercent());
+        if (latestSupplier != null) {
+            prompt = prompt + "Supplier of the latest delivery: " + latestSupplier.getName() + "\n";
+        }
+        prompt = prompt + String.format("Selling price: RM%.2f%n", price);
+        prompt = prompt + String.format("Profit margin went from %.1f%% to %.1f%% (owner's target: %.1f%%)%n",
+                oldMargin, newMargin, store.getTargetMarginPercent());
+        prompt = prompt + "Units sold so far: " + analyzer.getUnitsSold(p.getId()) + "\n";
+
+        PurchaseRecord[] bySupplier = analyzer.getLatestPricePerSupplier(p.getId());
+        if (bySupplier.length > 1) {
+            prompt = prompt + "Latest price from each supplier:\n";
+            for (int i = 0; i < bySupplier.length; i++) {
+                Supplier s = store.findSupplier(bySupplier[i].getSupplierId());
+                String name = (s == null) ? bySupplier[i].getSupplierId() : s.getName();
+                prompt = prompt + String.format("- %s: RM%.2f on %s%n", name, bySupplier[i].getUnitCost(), bySupplier[i].getDate());
+            }
+        }
+
+        prompt = prompt + "\nReply in exactly this format and nothing else:\n"
+                + "EXPLAIN: 2-3 short sentences in simple English telling the owner what happened to this product's profit.\n"
+                + "MESSAGE: a short, polite WhatsApp message from the owner to the supplier asking to keep or lower the price, "
+                + "written in " + LANGUAGES[languageIndex] + ". Mention the numbers above where useful.";
+        return prompt;
+    }
+
+    /**
+     * Asks the AI about one alert. Returns {explanation, supplierMessage}.
+     * Throws AIServiceException if the AI cannot be used; the caller shows a fallback message.
+     */
+    public String[] explain(CostAlert alert, int languageIndex, User user)
+            throws AIServiceException, InvalidInputException {
+        String reply = ai.ask(buildPrompt(alert, languageIndex));
+        String[] parts = splitReply(reply);
+        log(user, alert.getProduct(), LANGUAGES[languageIndex], reply);
+        return parts;
+    }
+
+    /**
+     * Splits "EXPLAIN: ... MESSAGE: ..." into two parts with indexOf and substring.
+     * If the AI ignored the format, the whole reply becomes the explanation.
+     */
+    static String[] splitReply(String reply) {
+        String[] parts = new String[2];
+        int explainAt = reply.indexOf("EXPLAIN:");
+        int messageAt = reply.indexOf("MESSAGE:");
+        if (explainAt >= 0 && messageAt > explainAt) {
+            parts[0] = reply.substring(explainAt + 8, messageAt).trim();
+            parts[1] = reply.substring(messageAt + 8).trim();
+        } else {
+            parts[0] = reply.trim();
+            parts[1] = "(The AI did not write a separate supplier message.)";
+        }
+        return parts;
+    }
+
+    /** Returns the supplier of the product's most recent purchase, or null. */
+    private Supplier findLatestSupplier(String productId) {
+        for (int i = store.getPurchaseCount() - 1; i >= 0; i--) {
+            PurchaseRecord r = store.getPurchases()[i];
+            if (r.getProductId().equalsIgnoreCase(productId)) {
+                return store.findSupplier(r.getSupplierId());
+            }
+        }
+        return null;
+    }
+
+    /** Adds one AI reply to the end of ai_log.txt. A logging problem never stops the program. */
+    private void log(User user, Product product, String language, String reply) {
+        try {
+            PrintWriter writer = new PrintWriter(new FileWriter(logPath, true));
+            writer.println("=== " + java.time.LocalDateTime.now().withNano(0) + " | " + user.getUsername()
+                    + " | " + product.getId() + " " + product.getName() + " | " + language + " ===");
+            writer.println(reply);
+            writer.println();
+            writer.close();
+        } catch (IOException e) {
+            System.err.println("Could not write to " + logPath + ": " + e.getMessage());
+        }
+    }
+}

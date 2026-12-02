@@ -103,6 +103,43 @@ public class SelfCheck {
         check("only the 3 purchases before the latest are averaged (10,10,11 -> 11.2 is +7.7%)",
                 smallAnalyzer.checkForAlert(small.findProduct("X1")) == null);
 
+        // AI parsing (no internet needed)
+        String sample = "{\"id\":\"x\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\","
+                + "\"reasoning_content\":\"think\",\"content\":\"EXPLAIN: Cost \\\"jumped\\\".\\nMESSAGE: Caf\\u00e9 ok\"}}]}";
+        String content = AIHelper.extractContent(sample);
+        check("reply text is pulled out, escapes decoded", content.equals("EXPLAIN: Cost \"jumped\".\nMESSAGE: Café ok"));
+        String[] parts = NegotiationAssistant.splitReply(content);
+        check("reply split into EXPLAIN and MESSAGE", parts[0].equals("Cost \"jumped\".") && parts[1].equals("Café ok"));
+        check("reply without format kept as explanation", NegotiationAssistant.splitReply("Just text").length == 2
+                && NegotiationAssistant.splitReply("Just text")[0].equals("Just text"));
+        check("prompt text is escaped for JSON", AIHelper.escapeJson("a\"b\\c\nd").equals("a\\\"b\\\\c\\nd"));
+        try {
+            AIHelper.extractContent("{\"choices\":[{\"message\":{\"content\":null}}]}");
+            check("null content rejected", false);
+        } catch (AIServiceException e) {
+            check("null content rejected", true);
+        }
+
+        // AI fallback: no config file, and a server that cannot be reached
+        try {
+            new AIHelper("no_such_config.txt").ask("hi");
+            check("missing config.txt -> AIServiceException", false);
+        } catch (AIServiceException e) {
+            check("missing config.txt -> AIServiceException", true);
+        }
+        java.io.File badConfig = java.io.File.createTempFile("config", ".txt");
+        java.io.PrintWriter w = new java.io.PrintWriter(badConfig);
+        w.println("apiUrl=https://no-such-host.invalid/v1/chat/completions");
+        w.println("key=sk-test");
+        w.close();
+        try {
+            new AIHelper(badConfig.getPath()).ask("hi");
+            check("unreachable server -> AIServiceException", false);
+        } catch (AIServiceException e) {
+            check("unreachable server -> AIServiceException", true);
+        }
+        badConfig.delete();
+
         System.out.println();
         System.out.println(passed + " passed, " + failed + " failed");
     }
