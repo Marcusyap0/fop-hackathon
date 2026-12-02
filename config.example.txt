@@ -1,0 +1,5 @@
+# Copy this file to config.txt and put your own ILMU API key on the key line.
+# config.txt is never uploaded to GitHub.
+apiUrl=https://api.ilmu.ai/v1/chat/completions
+model=ilmu-mini-v3.3
+key=PASTE_YOUR_KEY_HERE
