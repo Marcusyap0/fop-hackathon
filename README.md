@@ -16,6 +16,18 @@ supplier raised the price; AI explains the numbers in plain words and drafts a m
 The program reads and writes files relative to this folder, so always run it from here
 (NetBeans does this by default). Java 17 or newer is needed.
 
+## Web version (same back end, in a browser)
+
+`pricehikealert.web.WebServer` uses Java's built-in `HttpServer` to serve the page in `web/` and answer its
+requests by calling the same back-end classes. The page only shows data and sends input; all rules and
+calculations stay in Java. Run it locally: right-click `web/WebServer.java` > Run File, then open http://localhost:8080.
+
+Online it runs on Render from the `Dockerfile` (`render.yaml` sets it up). The API key is given to Render as the
+environment variable `ILMU_API_KEY` and written into `config.txt` when the server starts; it is never in GitHub.
+On the free plan the server sleeps after 15 idle minutes and starts again from the demo data. The Owner's
+"Reset demo data" button (on the Stock page) restores the demo data at any time, and AI requests are limited
+to 30 per hour to protect the API credit.
+
 ## Setting up the AI (for evaluators)
 
 1. Copy `config.example.txt` to `config.txt` (same folder).
