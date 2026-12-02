@@ -59,23 +59,28 @@ public class ConsoleMenu {
 
     /** Shows this user's menu (Owner and Staff get different items) until they log out. */
     private void showMenuLoop() {
-        String[] options = user.getMenuOptions();
+        String[] all = User.getAllMenuItems();
+        int allowed = user.getMenuOptions().length;
         while (true) {
             System.out.println();
             System.out.println("--- " + user.getRole() + " MENU ---");
-            for (int i = 0; i < options.length; i++) {
-                System.out.println((i + 1) + ". " + options[i]);
+            for (int i = 0; i < all.length; i++) {
+                String lock = (i < allowed) ? "" : "  [Owner only]";
+                System.out.println((i + 1) + ". " + all[i] + lock);
             }
             System.out.println("0. Log out");
             int choice = readInt("Choose: ");
             if (choice == 0) {
                 return;
             }
-            if (choice < 0 || choice > options.length) {
-                System.out.println("Please choose a number from 0 to " + options.length + ".");
-                continue;
+            try {
+                store.checkMenuAccess(user, choice);
+                handleChoice(choice);
+            } catch (PermissionDeniedException e) {
+                System.out.println("Not allowed: " + e.getMessage());
+            } catch (InvalidInputException e) {
+                System.out.println("Invalid input: " + e.getMessage());
             }
-            handleChoice(choice);
         }
     }
 

@@ -47,6 +47,15 @@ public abstract class User {
         return password.equals(attempt);
     }
 
+    /** Returns a copy of every menu item in the program (used to show locked items too). */
+    public static String[] getAllMenuItems() {
+        String[] copy = new String[ALL_MENU_ITEMS.length];
+        for (int i = 0; i < ALL_MENU_ITEMS.length; i++) {
+            copy[i] = ALL_MENU_ITEMS[i];
+        }
+        return copy;
+    }
+
     /** Returns the role name saved in users.txt, e.g. "OWNER" or "STAFF". */
     public abstract String getRole();
 

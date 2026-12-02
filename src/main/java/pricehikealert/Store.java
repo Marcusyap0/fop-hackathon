@@ -163,6 +163,20 @@ public class Store {
         }
     }
 
+    /**
+     * Checks that the user may open menu item number itemNumber (counting from 1).
+     * Each user type decides its own menu, so this works for any User subclass.
+     */
+    public void checkMenuAccess(User user, int itemNumber) throws PermissionDeniedException, InvalidInputException {
+        String[] all = User.getAllMenuItems();
+        if (itemNumber < 1 || itemNumber > all.length) {
+            throw new InvalidInputException("Please choose a number from 1 to " + all.length + ".");
+        }
+        if (itemNumber > user.getMenuOptions().length) {
+            throw new PermissionDeniedException("Only the Owner can use \"" + all[itemNumber - 1] + "\".");
+        }
+    }
+
     /** Returns the product with this ID, or throws InvalidInputException if it does not exist. */
     public Product getProduct(String id) throws InvalidInputException {
         Product product = findProduct(id);

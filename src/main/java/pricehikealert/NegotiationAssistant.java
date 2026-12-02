@@ -12,11 +12,18 @@ import java.io.PrintWriter;
  */
 public class NegotiationAssistant {
 
-    /** Languages the owner can pick for the supplier message. */
+    /** Languages the owner can pick for the supplier message (shown in menus). */
     public static final String[] LANGUAGES = {
         "Bahasa Melayu",
         "English",
-        "Malaysian WhatsApp mix (Manglish: English mixed with Malay, casual)"
+        "Manglish (WhatsApp mix)"
+    };
+
+    /** How each language is described to the AI, in the same order as LANGUAGES. */
+    private static final String[] LANGUAGE_INSTRUCTIONS = {
+        "Bahasa Melayu",
+        "English",
+        "casual Malaysian WhatsApp style (Manglish: English mixed with Malay words, like a real shop owner texting)"
     };
 
     private Store store;
@@ -68,7 +75,7 @@ public class NegotiationAssistant {
         prompt = prompt + "\nReply in exactly this format and nothing else:\n"
                 + "EXPLAIN: 2-3 short sentences in simple English telling the owner what happened to this product's profit.\n"
                 + "MESSAGE: a short, polite WhatsApp message from the owner to the supplier asking to keep or lower the price, "
-                + "written in " + LANGUAGES[languageIndex] + ". Mention the numbers above where useful.";
+                + "written in " + LANGUAGE_INSTRUCTIONS[languageIndex] + ". Mention the numbers above where useful.";
         return prompt;
     }
 

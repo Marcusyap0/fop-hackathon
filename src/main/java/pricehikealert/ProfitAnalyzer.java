@@ -150,6 +150,18 @@ public class ProfitAnalyzer {
         return result;
     }
 
+    /** Returns the supplier record with the lowest latest price for this product, or null if never bought. */
+    public PurchaseRecord getCheapestLatestPrice(String productId) {
+        PurchaseRecord[] bySupplier = getLatestPricePerSupplier(productId);
+        PurchaseRecord cheapest = null;
+        for (int i = 0; i < bySupplier.length; i++) {
+            if (cheapest == null || bySupplier[i].getUnitCost() < cheapest.getUnitCost()) {
+                cheapest = bySupplier[i];
+            }
+        }
+        return cheapest;
+    }
+
     /** Total units of this product sold, from all sale records. */
     public int getUnitsSold(String productId) {
         int total = 0;

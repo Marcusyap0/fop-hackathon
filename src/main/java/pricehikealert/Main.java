@@ -1,9 +1,12 @@
 package pricehikealert;
 
+import pricehikealert.gui.LoginFrame;
+import pricehikealert.gui.Theme;
+
 /**
  * Main - starting point of PriceHikeAlert.
- * Builds the back-end objects (data, calculations, reports, AI) once,
- * then hands them to the user interface.
+ * Builds the back-end objects (data, calculations, reports, AI) once, then opens
+ * the Swing GUI. Run with the argument "console" (or run ConsoleMain) for the text menu.
  * Data files are in the "data" folder, reports in "reports", AI settings in config.txt.
  */
 public class Main {
@@ -15,7 +18,11 @@ public class Main {
         AIHelper ai = new AIHelper("config.txt");
         NegotiationAssistant assistant = new NegotiationAssistant(store, analyzer, ai, "ai_log.txt");
 
-        ConsoleMenu menu = new ConsoleMenu(store, analyzer, reports, assistant);
-        menu.run();
+        if (args.length > 0 && args[0].equalsIgnoreCase("console")) {
+            new ConsoleMenu(store, analyzer, reports, assistant).run();
+        } else {
+            Theme.install();
+            new LoginFrame(store, analyzer, reports, assistant).setVisible(true);
+        }
     }
 }

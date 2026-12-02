@@ -1,0 +1,170 @@
+package pricehikealert.gui;
+
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
+import java.awt.event.ActionListener;
+import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
+import pricehikealert.InvalidInputException;
+import pricehikealert.Product;
+import pricehikealert.Store;
+import pricehikealert.Supplier;
+
+/**
+ * Page - the abstract parent of every screen in the main window.
+ * It gives each page a title, a form area, a message line and safe input helpers.
+ * Every page overrides refresh() (reload its data) and actionPerformed() (handle its buttons).
+ * Pages never calculate anything themselves; they call the back-end classes through MainFrame.
+ */
+public abstract class Page extends JPanel implements ActionListener {
+
+    protected MainFrame app;
+    protected JPanel body;
+    private JPanel form;
+    private JLabel message;
+
+    public Page(MainFrame app, String title, String subtitle) {
+        this.app = app;
+        setLayout(new BorderLayout(0, 16));
+        setBackground(Theme.CANVAS);
+        setBorder(BorderFactory.createEmptyBorder(28, 32, 24, 32));
+
+        JPanel header = new JPanel();
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+        header.setOpaque(false);
+        header.add(Theme.label(title, Theme.TITLE, Theme.INK));
+        header.add(Theme.label(subtitle, Theme.BODY, Theme.SLATE));
+        add(header, BorderLayout.NORTH);
+
+        body = new JPanel(new BorderLayout(0, 12));
+        body.setOpaque(false);
+        add(body, BorderLayout.CENTER);
+
+        message = Theme.label(" ", Theme.BOLD, Theme.SLATE);
+        add(message, BorderLayout.SOUTH);
+    }
+
+    /** Called every time the page is shown, so it always shows the latest data. */
+    public abstract void refresh();
+
+    // ---------- building the form ----------
+
+    /** Adds a "label: input" row to this page's form (the form is created on first use). */
+    protected void addRow(String label, JComponent input) {
+        if (form == null) {
+            form = new JPanel(new GridLayout(0, 2, 12, 10));
+            form.setOpaque(false);
+            JPanel holder = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            holder.setOpaque(false);
+            holder.add(form);
+            body.add(holder, BorderLayout.NORTH);
+        }
+        form.add(Theme.label(label, Theme.BODY, Theme.INK));
+        input.setPreferredSize(new java.awt.Dimension(300, 34));
+        form.add(input);
+    }
+
+    /** Adds a button to the form, wired to this page's actionPerformed. */
+    protected JButton addButton(String text) {
+        JButton b = Theme.button(text, true);
+        b.addActionListener(this);
+        addRow("", b);
+        return b;
+    }
+
+    protected JTextField field() {
+        JTextField f = new JTextField(16);
+        f.addActionListener(this); // pressing Enter works like the button
+        return f;
+    }
+
+    // ---------- messages ----------
+
+    protected void showSuccess(String text) {
+        message.setForeground(Theme.PRIMARY);
+        message.setText(text);
+    }
+
+    protected void showWarning(String text) {
+        message.setForeground(Theme.WARNING);
+        message.setText(text);
+    }
+
+    /** Shows a caught exception, with its class name so the video can show which one was caught. */
+    protected void showError(Exception e) {
+        message.setForeground(Theme.ERROR);
+        message.setText(e.getClass().getSimpleName() + ": " + e.getMessage());
+    }
+
+    /** Shows a message and repaints it straight away, before a slow task such as the AI call. */
+    protected void showBusy(String text) {
+        message.setForeground(Theme.SLATE);
+        message.setText(text);
+        message.paintImmediately(message.getVisibleRect());
+    }
+
+    protected void clearMessage() {
+        message.setText(" ");
+    }
+
+    // ---------- safe input: bad typing becomes InvalidInputException, never a crash ----------
+
+    protected int readInt(JTextField f, String name) throws InvalidInputException {
+        try {
+            return Integer.parseInt(f.getText().trim());
+        } catch (NumberFormatException e) {
+            throw new InvalidInputException(name + " must be a whole number, e.g. 5.");
+        }
+    }
+
+    protected double readDouble(JTextField f, String name) throws InvalidInputException {
+        try {
+            double value = Double.parseDouble(f.getText().trim());
+            // parseDouble also accepts "NaN" and "Infinity", which are not real numbers here.
+            if (Double.isNaN(value) || Double.isInfinite(value)) {
+                throw new NumberFormatException();
+            }
+            return value;
+        } catch (NumberFormatException e) {
+            throw new InvalidInputException(name + " must be a number, e.g. 12.50.");
+        }
+    }
+
+    // ---------- product and supplier drop-downs ("P001 - Milo 1kg") ----------
+
+    protected void fillProducts(JComboBox<String> box) {
+        Store store = app.getStore();
+        box.removeAllItems();
+        for (int i = 0; i < store.getProductCount(); i++) {
+            Product p = store.getProducts()[i];
+            box.addItem(p.getId() + " - " + p.getName());
+        }
+    }
+
+    protected void fillSuppliers(JComboBox<String> box) {
+        Store store = app.getStore();
+        box.removeAllItems();
+        for (int i = 0; i < store.getSupplierCount(); i++) {
+            Supplier s = store.getSuppliers()[i];
+            box.addItem(s.getId() + " - " + s.getName());
+        }
+    }
+
+    /** Returns the ID part of the selected "ID - Name" item. */
+    protected String selectedId(JComboBox<String> box, String name) throws InvalidInputException {
+        Object selected = box.getSelectedItem();
+        if (selected == null) {
+            throw new InvalidInputException("Please choose a " + name + ".");
+        }
+        String text = selected.toString();
+        int dash = text.indexOf(" - ");
+        return (dash < 0) ? text : text.substring(0, dash);
+    }
+}
