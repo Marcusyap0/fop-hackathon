@@ -17,7 +17,7 @@ const ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   up: '<path d="M7 17 17 7M8 7h9v9"/>',
-  sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   right: '<path d="m9 18 6-6-6-6"/>',
   left: '<path d="m15 18-6-6 6-6"/>',
@@ -38,7 +38,7 @@ function icon(name) {
 }
 
 // Icon for each owner menu item number in User.ALL_MENU_ITEMS.
-const ITEM_ICONS = { 4: "addbox", 5: "truck", 6: "tag", 7: "sliders", 8: "bell", 9: "file", 10: "calc", 11: "sparkles" };
+const ITEM_ICONS = { 4: "addbox", 5: "truck", 6: "tag", 7: "sliders", 8: "bell", 9: "file", 10: "calc", 11: "message" };
 
 // Short button labels for NegotiationAssistant.LANGUAGES (same order).
 const SHORT_LANG = ["Malay", "English", "Manglish"];
@@ -128,6 +128,7 @@ document.querySelectorAll(".quick-btn").forEach((b) => b.addEventListener("click
 }));
 
 $("logout").innerHTML = icon("logout");
+document.querySelectorAll(".quick-btn").forEach((b) => b.insertAdjacentHTML("beforeend", icon("right")));
 $("logout").addEventListener("click", async () => {
   try { await api("logout"); } catch (e) { /* already logged out */ }
   showLogin();
@@ -158,7 +159,7 @@ const TABS = [
 function drawTabs() {
   const active = view.startsWith("item-") ? "more" : view;
   const tab = (id, label, ic, on) => `<button class="tab ${on ? "active" : ""}" data-tab="${id}" type="button" ${on ? 'aria-current="page"' : ""}>${icon(ic)}<span>${label}</span></button>`;
-  const record = `<button class="tab tab-record" data-tab="record" type="button"><span class="plus">${icon("plus")}</span><span>Record</span></button>`;
+  const record = `<button class="tab tab-record" data-tab="record" type="button">${icon("plus")}<span>Record</span></button>`;
   if (!isWide()) {
     $("tabs").innerHTML = tab("home", "Home", "home", active === "home") + tab("stock", "Stock", "box", active === "stock")
       + record + tab("more", "More", "grid", active === "more");
@@ -167,7 +168,8 @@ function drawTabs() {
     const item = (n) => {
       const locked = n > data.allowed;
       const on = view === "item-" + n;
-      return `<button class="tab ${on ? "active" : ""} ${locked ? "locked" : ""}" data-item="${n}" type="button">${icon(locked ? "lock" : ITEM_ICONS[n])}<span>${esc(data.menu[n - 1])}</span></button>`;
+      const text = n === 7 ? "Margin and alert settings" : data.menu[n - 1];   // short enough for one line
+      return `<button class="tab ${on ? "active" : ""} ${locked ? "locked" : ""}" data-item="${n}" type="button">${icon(locked ? "lock" : ITEM_ICONS[n])}<span>${esc(text)}</span></button>`;
     };
     $("tabs").innerHTML = record + tab("home", "Home", "home", active === "home") + tab("stock", "Stock", "box", active === "stock")
       + `<p class="nav-title">${data.user.owner ? "Owner tools" : "Owner tools (locked)"}</p>`
@@ -230,7 +232,7 @@ async function openItem(n) {
     if (n === 3) return go("stock");
     if (n === 11) {
       go("home");
-      const first = document.querySelector(".alert-card");
+      const first = document.querySelector(".ai-go");
       if (first) first.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
@@ -242,8 +244,12 @@ async function openItem(n) {
 
 // ---------- home ----------
 
-function stat(value, label, cls, target) {
-  return `<button class="stat ${cls}" type="button" data-go="${target}"><b>${esc(value)}</b><span>${esc(label)}</span></button>`;
+// One key figure: label, number in mono, and what it is measured against. Clicking opens the page behind it.
+function kpi(label, value, note, target, cls) {
+  const tag = target ? "button" : "div";
+  return `<${tag} class="kpi ${cls || ""}" ${target ? `type="button" data-go="${target}"` : ""}>
+    <span class="kpi-label">${esc(label)}</span><span class="kpi-value ${cls === "bad" ? "bad" : ""}">${esc(value)}</span>
+    <span class="kpi-note">${esc(note)}</span></${tag}>`;
 }
 
 function bindStats() {
@@ -256,86 +262,79 @@ function bindStats() {
 
 function drawOwnerHome() {
   const d = data.dashboard;
-  const products = d.alerts === 1 ? "1 product" : d.alerts + " products";
-  const head = `<h3 class="section"><span>Needs attention <small>${data.alerts.length} alert${data.alerts.length === 1 ? "" : "s"}</small></span>
-    ${data.alerts.length ? languageSeg() : ""}</h3>`;
-  let alertsHtml;
-  if (data.alerts.length === 0) {
-    alertsHtml = alertCards();
-  } else if (isWide()) {
-    if (!data.alerts.some((a) => a.id === selectedAlert)) selectedAlert = data.alerts[0].id;
-    const chosen = data.alerts.find((a) => a.id === selectedAlert);
-    alertsHtml = `<div class="split"><div class="alert-list" role="listbox" aria-label="Price-hike alerts">${data.alerts.map((a) => `
-        <button class="alert-row ${a.id === selectedAlert ? "on" : ""}" type="button" role="option" aria-selected="${a.id === selectedAlert}" data-pick="${esc(a.id)}">
-          <span class="row-main"><b>${esc(a.product)}</b><span>Extra paid ${esc(a.extra)} · ${esc(a.supplier)}</span></span>
-          <span class="badge up">${icon("up")}${esc(a.rise)}</span></button>`).join("")}</div>
-      <div class="detail">${alertCard(chosen, 0)}</div></div>`;
-  } else {
-    alertsHtml = alertCards();
-  }
+  const n = data.products.length;
   $("page").innerHTML = `
-    <div class="overview">
-      <section class="hero mesh">
-        <p class="eyebrow">Extra paid because of price hikes</p>
-        <p class="big">${esc(d.extraCost)}</p>
-        <p class="hero-sub">On the latest delivery of ${products}, compared with the deliveries before it.</p>
-      </section>
-      <div class="stats">
-        ${stat(d.alerts, "Price hikes", d.alerts > 0 ? "hot" : "", "item-8")}
-        ${stat(d.belowTarget, "Below " + pct(data.settings.target) + "% target", d.belowTarget > 0 ? "hot" : "", "stock")}
-        ${stat(d.lowStock, "Low stock", d.lowStock > 0 ? "bad" : "", "stock")}
-      </div>
+    <header class="page-head"><h1 class="page-title">Overview</h1>
+      <p class="page-sub">Cost of each product's latest delivery, compared with the three deliveries before it</p></header>
+    <div class="kpis four">
+      ${kpi("Extra paid on the latest deliveries", d.extraCost, d.alerts + (d.alerts === 1 ? " product" : " products") + " above the earlier average", "item-8", "key")}
+      ${kpi("Price hikes", d.alerts, "rise above " + pct(data.settings.threshold) + "%", "item-8")}
+      ${kpi("Below target margin", d.belowTarget, "target " + pct(data.settings.target) + "%, of " + n, "stock")}
+      ${kpi("Low stock", d.lowStock, d.lowLevel + " or fewer left", "stock", d.lowStock > 0 ? "bad" : "")}
     </div>
-    ${head}${alertsHtml}`;
+    ${alertsSection("h2")}`;
   bindStats();
-  bindLanguage();
-  bindAlertCards();
-  document.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
-    selectedAlert = b.dataset.pick;
-    drawOwnerHome();
-  }));
+  bindAlerts();
 }
 
 function drawStaffHome() {
   const d = data.dashboard;
   const low = data.products.filter((p) => p.low);
   $("page").innerHTML = `
-    <section class="hero mesh">
-      <p class="eyebrow">Stock in the shop</p>
-      <p class="big">${d.totalStock} <span style="font-size:24px">units</span></p>
-      <p class="hero-sub">Across ${d.products} products. Record every delivery and sale so the owner's numbers stay right.</p>
-    </section>
+    <header class="page-head"><h1 class="page-title">Overview</h1>
+      <p class="page-sub">Record every delivery and sale so the owner's numbers stay right</p></header>
+    <div class="kpis three">
+      ${kpi("Stock in the shop", d.totalStock + " units", "across " + d.products + " products", "stock", "key plain")}
+      ${kpi("Products", d.products, "in the shop", "stock")}
+      ${kpi("Low stock", d.lowStock, d.lowLevel + " or fewer left", "stock", d.lowStock > 0 ? "bad" : "")}
+    </div>
     <div class="actions" style="margin-top:16px">
       <button class="primary" type="button" id="recBuy">${icon("plus")} Record a purchase</button>
       <button class="ghost" type="button" id="recSell">Record a sale</button>
     </div>
-    <h3 class="section">Running low <small>${d.lowLevel} or fewer left</small></h3>
-    ${low.length === 0 ? `<div class="card empty"><b>Nothing is running low</b>Every product has more than ${d.lowLevel} units.</div>`
+    <div class="section"><h2>Running low<span class="count">${low.length}</span></h2></div>
+    ${low.length === 0 ? `<div class="card empty"><b>Nothing is running low</b>Every product has more than ${d.lowLevel} units</div>`
       : `<ul class="list">${low.map(productRow).join("")}</ul>`}`;
+  bindStats();
   $("recBuy").addEventListener("click", () => openRecord("purchase"));
   $("recSell").addEventListener("click", () => openRecord("sale"));
 }
 
-// ---------- alert cards with inline AI ----------
+// ---------- price hikes: table + detail with the cost chart and the AI draft ----------
 
-function sparkline(values, label, id) {
-  if (values.length < 2) return "";
-  const w = 300, h = 64, pad = 6;
-  const min = Math.min(...values), max = Math.max(...values);
-  const span = max - min || 1;
-  const pts = values.map((v, i) => [pad + i * (w - 2 * pad) / (values.length - 1), h - pad - (v - min) / span * (h - 2 * pad)]);
-  const line = pts.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
-  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">
-      <defs><linearGradient id="g-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0542d" stop-opacity=".25"/><stop offset="1" stop-color="#f0542d" stop-opacity="0"/></linearGradient></defs>
-      <polygon points="${pad},${h} ${line} ${w - pad},${h}" fill="url(#g-${id})"/>
-      <polyline points="${line}" fill="none" stroke="#f0542d" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-    </svg>`;
+// The one chart: the cost of each recent delivery, the earlier average (dashed) and the latest delivery in orange.
+// Every value comes from Java; this only places them on the screen.
+function costChart(a) {
+  const v = a.trend;
+  if (v.length < 2) return "";
+  const avg = parseFloat(a.before.replace("RM", ""));
+  // Drawn at about the width it is shown at, so the labels keep their real size.
+  const w = Math.max(300, Math.min(720, ($("page").clientWidth || 360) - (isWide() ? 520 : 64))), h = 200, left = 44, right = 12, top = 12, bottom = 28;
+  const lo = Math.min(avg, ...v), hi = Math.max(avg, ...v);
+  const padY = (hi - lo) * 0.15 || 1;
+  const y = (c) => top + (hi + padY - c) / (hi - lo + 2 * padY) * (h - top - bottom);
+  const x = (i) => left + i * (w - left - right) / (v.length - 1);
+  const pts = v.map((c, i) => x(i).toFixed(1) + "," + y(c).toFixed(1));
+  const last = v.length - 1;
+  const grid = [hi, (hi + lo) / 2, lo].map((c) => `<line x1="${left}" x2="${w - right}" y1="${y(c).toFixed(1)}" y2="${y(c).toFixed(1)}" stroke="rgba(23,23,23,.07)"/>
+      <text x="${left - 8}" y="${(y(c) + 4).toFixed(1)}" text-anchor="end">${c.toFixed(2)}</text>`).join("");
+  const xs = v.map((c, i) => `<text x="${x(i).toFixed(1)}" y="${h - 8}" text-anchor="${i === 0 ? "start" : i === last ? "end" : "middle"}">${i === last ? "Latest" : "#" + (i + 1)}</text>`).join("");
+  const dots = v.map((c, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(c).toFixed(1)}" r="${i === last ? 4 : 3}" fill="${i === last ? "#c73a16" : "#fff"}" stroke="${i === last ? "#c73a16" : "#a3a3a3"}" stroke-width="1.5"/>`).join("");
+  return `<div class="chart">
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Cost of the last ${v.length} deliveries: RM${v.map((c) => c.toFixed(2)).join(", RM")}. Earlier average ${esc(a.before)}.">
+      ${grid}
+      <line x1="${left}" x2="${w - right}" y1="${y(avg).toFixed(1)}" y2="${y(avg).toFixed(1)}" stroke="#525252" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+      <polyline points="${pts.slice(0, last).join(" ")}" fill="none" stroke="#a3a3a3" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      <polyline points="${pts[last - 1]} ${pts[last]}" fill="none" stroke="#c73a16" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      ${dots}${xs}
+    </svg></div>
+    <div class="chart-legend"><span><i></i>Cost per delivery (RM)</span><span><i class="avg"></i>Average of the 3 before: ${esc(a.before)}</span><span><i class="now"></i>Latest: ${esc(a.latest)}</span></div>`;
 }
 
-// One Malay | English | Manglish switch for every card; the choice is remembered.
+// One Malay | English | Manglish switch for every AI request; the choice is remembered.
 function languageSeg() {
-  return `<div class="seg lang" role="radiogroup" aria-label="Message language">${data.languages.map((l, i) =>
-    `<button type="button" role="radio" aria-checked="${i === msgLang}" data-lang="${i}">${esc(SHORT_LANG[i] || l)}</button>`).join("")}</div>`;
+  return `<div class="lang-pick"><span>Message language</span><div class="seg" role="radiogroup" aria-label="Message language">${data.languages.map((l, i) =>
+    `<button type="button" role="radio" aria-checked="${i === msgLang}" data-lang="${i}">${esc(SHORT_LANG[i] || l)}</button>`).join("")}</div></div>`;
 }
 
 function bindLanguage() {
@@ -347,46 +346,68 @@ function bindLanguage() {
   }));
 }
 
-function alertCard(a, i) {
+function aiButtonText(again) {
+  return `${icon("message")}<span>${again ? "Draft again" : "Draft supplier message"} in <span class="lang-name">${esc(SHORT_LANG[msgLang])}</span></span>`;
+}
+
+function alertCard(a) {
   return `
-    <article class="card alert-card" data-id="${esc(a.id)}">
+    <article class="alert-card" data-id="${esc(a.id)}">
       <header>
-        <div><h4>${esc(a.product)}</h4><p class="muted">Latest delivery from ${esc(a.supplier)}</p></div>
-        <span class="badge up">${icon("up")}${esc(a.rise)}</span>
+        <div><h3>${esc(a.product)}</h3><p>Latest delivery from ${esc(a.supplier)}</p></div>
+        <span class="rise">${esc(a.rise)}</span>
       </header>
-      ${sparkline(a.trend, "Cost of the last " + a.trend.length + " deliveries: RM" + a.trend.map((v) => v.toFixed(2)).join(", RM"), i)}
-      <div class="spark-labels"><span>Last ${a.trend.length} deliveries</span><span>Latest ${esc(a.latest)}</span></div>
+      ${costChart(a)}
       <dl class="facts">
-        <div><dt>Cost</dt><dd>${esc(a.before)} &rarr; ${esc(a.latest)}</dd></div>
-        <div><dt>Extra paid</dt><dd class="hot">${esc(a.extra)}</dd></div>
-        <div><dt>Margin now</dt><dd>${esc(a.margin)}</dd></div>
-        <div><dt>Cheapest latest</dt><dd>${esc(a.cheapest)}</dd></div>
+        <div><dt>Cost, earlier average to latest</dt><dd class="num">${esc(a.before)} &rarr; ${esc(a.latest)}</dd></div>
+        <div><dt>Extra paid on this delivery</dt><dd class="num key">${esc(a.extra)}</dd></div>
+        <div><dt>Margin now</dt><dd class="num">${esc(a.margin)}</dd></div>
+        <div><dt>Cheapest latest price</dt><dd class="num">${esc(a.cheapest.split(" from ")[0])}<small>${esc(a.cheapest.split(" from ")[1] || "")}</small></dd></div>
       </dl>
-      <button class="primary wide ai-go" type="button">${icon("sparkles")}<span>Draft message in <span class="lang-name">${esc(SHORT_LANG[msgLang])}</span></span></button>
+      <button class="primary ai-go" type="button">${aiButtonText(!!aiReplies[a.id])}</button>
       <div class="ai-out ${aiReplies[a.id] ? "" : "hidden"}">${aiReplies[a.id] ? replyHtml(aiReplies[a.id]) : ""}</div>
     </article>`;
 }
 
-function alertCards() {
-  if (data.alerts.length === 0) {
-    return `<div class="card empty"><b>No price hikes right now</b>Every latest delivery is within ${esc(pct(data.settings.threshold))}% of the ones before it.</div>`;
+// The price-hike table. On a computer the chosen row's detail sits on the right;
+// on a phone or iPad in portrait it opens under the row.
+function alertsSection(headTag) {
+  const count = data.alerts.length;
+  const head = `<div class="section"><${headTag}>Price hikes<span class="count">${count}</span></${headTag}>${count ? languageSeg() : ""}</div>`;
+  if (count === 0) {
+    return head + `<div class="card empty"><b>No price hikes right now</b>Every latest delivery is within ${esc(pct(data.settings.threshold))}% of the ones before it</div>`;
   }
-  return `<div class="cards">` + data.alerts.map((a, i) => alertCard(a, i)).join("") + `</div>`;
+  if (!data.alerts.some((a) => a.id === selectedAlert)) selectedAlert = data.alerts[0].id;
+  const chosen = data.alerts.find((a) => a.id === selectedAlert);
+  const rows = data.alerts.map((a) => {
+    const on = a.id === selectedAlert;
+    return `<button class="trow ${on ? "on" : ""}" type="button" aria-expanded="${on}" data-pick="${esc(a.id)}">
+        <span><b>${esc(a.product)}</b><small>${esc(a.supplier)}</small></span>
+        <span class="r num up">${esc(a.rise)}</span><span class="r num">${esc(a.extra)}</span></button>`
+      + (on && !isWide() ? `<div class="detail-inline">${alertCard(a)}</div>` : "");
+  }).join("");
+  const table = `<div class="table"><div class="thead"><span>Product</span><span class="r">Rise</span><span class="r">Extra paid</span></div>${rows}</div>`;
+  return head + (isWide() ? `<div class="split">${table}<div class="card detail">${alertCard(chosen)}</div></div>` : table);
 }
 
-function replyHtml(reply) {
-  if (!reply.ok) return `<div class="ai-fallback"><b>AI is resting right now</b>${esc(reply.fallback)}</div>`;
-  return `<p class="ai-label">What happened</p><p class="explain">${esc(reply.explain)}</p>
-    <div class="bubble-head"><p class="ai-label">Message for the supplier</p>
-    <button class="ghost small copy" type="button">${icon("copy")} Copy</button></div>
-    <div class="bubble">${esc(reply.message)}</div>`;
-}
-
-function bindAlertCards() {
+function bindAlerts() {
+  bindLanguage();
+  document.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
+    selectedAlert = b.dataset.pick;
+    render();
+  }));
   document.querySelectorAll(".alert-card").forEach((card) => {
     card.querySelector(".ai-go").addEventListener("click", () => askAI(card));
     bindCopy(card);
   });
+}
+
+function replyHtml(reply) {
+  if (!reply.ok) return `<div class="ai-note"><b>AI is not available right now</b>${esc(reply.fallback)}</div>`;
+  return `<p class="ai-label">What happened</p><p class="explain">${esc(reply.explain)}</p>
+    <div class="msg-head"><p class="ai-label">Message for the supplier</p>
+    <button class="ghost small copy" type="button">${icon("copy")} Copy</button></div>
+    <div class="msg">${esc(reply.message)}</div>`;
 }
 
 function bindCopy(card) {
@@ -406,41 +427,40 @@ async function askAI(card) {
   const button = card.querySelector(".ai-go");
   const out = card.querySelector(".ai-out");
   button.disabled = true;
-  button.innerHTML = `<span class="thinking"><i></i><i></i><i></i></span><span>Writing in ${esc(SHORT_LANG[msgLang])}...</span>`;
+  button.innerHTML = `${icon("message")}<span>Writing in ${esc(SHORT_LANG[msgLang])}...</span>`;
   out.classList.remove("hidden");
-  out.innerHTML = `<div class="ai-wait">The AI is reading Java's numbers and writing your message. This takes a few seconds.</div>`;
+  out.innerHTML = `<div class="ai-note">The AI is reading Java's numbers and writing the message. This takes a few seconds.</div>`;
   try {
     const reply = await api("ai", { product: card.dataset.id, language: msgLang });
     aiReplies[card.dataset.id] = reply;
     out.innerHTML = replyHtml(reply);
     bindCopy(card);
-    if (reply.ok) toast("ok", "Done. This reply was saved to ai_log.txt.");
+    if (reply.ok) toast("ok", "Saved to ai_log.txt");
   } catch (e) {
     out.classList.add("hidden");
     showError(e);
   }
   button.disabled = false;
-  button.innerHTML = `${icon("sparkles")}<span>Draft again in <span class="lang-name">${esc(SHORT_LANG[msgLang])}</span></span>`;
+  button.innerHTML = aiButtonText(true);
 }
 
 // ---------- stock ----------
 
 function productRow(p) {
   const owner = data.user.owner;
-  const stock = `<span class="pill ${p.low ? "low" : ""}">${p.stock} left</span>`;
-  let side = stock;
-  let sub = `${esc(p.id)} · Sells at RM${esc(p.price)}`;
+  let side = `<span class="num ${p.low ? "low" : ""}">${p.stock} left</span>`;
+  let sub = `${esc(p.id)} · sells at <span class="num">RM${esc(p.price)}</span>`;
   if (owner) {
     const cls = p.status === "OK" ? "ok" : p.status === "No purchase yet" ? "" : "warn";
-    side = stock + `<span class="pill ${cls}">${esc(p.status)}</span>`;
-    sub += p.cost === "-" ? "" : ` · Cost RM${esc(p.cost)} · Margin ${esc(p.margin)}`;
+    side += `<span class="status ${cls}">${esc(p.status)}</span>`;
+    sub += p.cost === "-" ? "" : ` · cost <span class="num">RM${esc(p.cost)}</span> · margin <span class="num">${esc(p.margin)}</span>`;
   }
   return `<li class="row"><div class="row-main"><b>${esc(p.name)}</b><span>${sub}</span></div><div class="row-side">${side}</div></li>`;
 }
 
 function drawStock() {
-  $("page").innerHTML = `<h2 class="page-title">Stock</h2>
-    <p class="page-sub">${data.products.length} products. Red means ${data.dashboard.lowLevel} or fewer left.${data.user.owner ? " Margin uses the latest delivery cost." : ""}</p>
+  $("page").innerHTML = `<header class="page-head"><h1 class="page-title">Stock</h1>
+    <p class="page-sub">${data.products.length} products. Red means ${data.dashboard.lowLevel} or fewer left${data.user.owner ? ". Margin uses the latest delivery cost" : ""}</p></header>
     <ul class="list">${data.products.map(productRow).join("")}</ul>`;
 }
 
@@ -451,16 +471,16 @@ function drawMore() {
   const row = (n) => {
     const locked = n > data.allowed;
     return `<li><button class="row ${locked ? "locked" : ""}" type="button" data-item="${n}">
-      <span class="row-icon">${icon(locked ? "lock" : ITEM_ICONS[n])}</span>
+      ${icon(locked ? "lock" : ITEM_ICONS[n])}
       <span class="row-main"><b>${esc(data.menu[n - 1])}</b>${locked ? "<span>Owner only</span>" : ""}</span>
       <span class="chev">${icon("right")}</span></button></li>`;
   };
-  $("page").innerHTML = `<h2 class="page-title">More</h2>
-    <p class="page-sub">${owner ? "Shop settings, reports and tools." : "These are for the owner. Staff can see them but not open them."}</p>
+  $("page").innerHTML = `<header class="page-head"><h1 class="page-title">More</h1>
+    <p class="page-sub">${owner ? "Shop settings, reports and tools" : "These are for the owner. Staff can see them but not open them"}</p></header>
     <p class="group-title">Products and prices</p><ul class="list">${[4, 5, 6, 7].map(row).join("")}</ul>
     <p class="group-title">Insights</p><ul class="list">${[8, 9, 10, 11].map(row).join("")}</ul>
     ${owner ? `<p class="group-title">Demo</p><ul class="list"><li><button class="row" type="button" id="reset">
-      <span class="row-icon">${icon("reset")}</span><span class="row-main"><b>Reset demo data</b><span>Puts the shop back to how it started</span></span></button></li></ul>` : ""}`;
+      ${icon("reset")}<span class="row-main"><b>Reset demo data</b><span>Puts the shop back to how it started</span></span></button></li></ul>` : ""}`;
   document.querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", () => openItem(Number(b.dataset.item))));
   if (owner) {
     $("reset").addEventListener("click", resetDemo);
@@ -471,7 +491,7 @@ function drawMore() {
 
 function subPage(heading, sub, body) {
   $("page").innerHTML = `<button class="back" type="button" id="back">${icon("left")} More</button>
-    <h2 class="page-title">${esc(heading)}</h2><p class="page-sub">${esc(sub)}</p>${body}`;
+    <header class="page-head"><h1 class="page-title">${esc(heading)}</h1><p class="page-sub">${esc(sub)}</p></header>${body}`;
   $("back").addEventListener("click", () => go("more"));
 }
 
@@ -505,35 +525,34 @@ function formPage(heading, sub, fields, buttonText, action) {
 }
 
 const ITEM_PAGES = {
-  4: () => formPage("Add a product", "New products start with 0 stock. Record a purchase to add stock.",
+  4: () => formPage("Add a product", "New products start with 0 stock. Record a purchase to add stock",
     `<label>Product ID <input name="id" placeholder="e.g. P007" autocomplete="off"></label>
      <label>Product name <input name="name" autocomplete="off"></label>
      <label>Selling price (RM) <input name="price" inputmode="decimal" autocomplete="off"></label>`, "Add product", "product"),
-  5: () => formPage("Add a supplier", "Suppliers appear in the purchase form and the price comparison.",
+  5: () => formPage("Add a supplier", "Suppliers appear in the purchase form and the price comparison",
     `<label>Supplier ID <input name="id" placeholder="e.g. S004" autocomplete="off"></label>
      <label>Supplier name <input name="name" autocomplete="off"></label>
      <label>Contact <input name="contact" placeholder="phone or email" autocomplete="off"></label>`, "Add supplier", "supplier"),
-  6: () => formPage("Change selling price", "Only the owner can change prices. The stock page shows cost and margin.",
+  6: () => formPage("Change selling price", "Only the owner can change prices. The stock page shows cost and margin",
     `<label>Product <select name="product">${productOptions()}</select></label>
      <label>New selling price (RM) <input name="price" inputmode="decimal" autocomplete="off"></label>`, "Save price", "price"),
   7: () => formPage("Target margin and alert threshold",
-    "Products below the target margin are flagged. A cost rise above the threshold creates a price-hike alert.",
+    "Products below the target margin are flagged. A cost rise above the threshold creates a price-hike alert",
     `<label>Target margin (%) <input name="target" inputmode="decimal" value="${esc(data.settings.target)}"></label>
      <label>Alert threshold (%) <input name="threshold" inputmode="decimal" value="${esc(data.settings.threshold)}"></label>`, "Save settings", "settings"),
   8: () => {
-    subPage("Price-hike alerts", "Latest cost more than " + pct(data.settings.threshold) + "% above the average of the 3 deliveries before it.",
-      (data.alerts.length ? `<h3 class="section"><span>Message language</span>${languageSeg()}</h3>` : "") + alertCards());
-    bindLanguage();
-    bindAlertCards();
+    subPage("Price-hike alerts", "Latest cost more than " + pct(data.settings.threshold) + "% above the average of the 3 deliveries before it",
+      alertsSection("h2"));
+    bindAlerts();
   },
   9: drawReport,
-  10: () => formPage("Pricing simulation", "Try a target margin and see the price you would need. Nothing is changed.",
+  10: () => formPage("Pricing simulation", "Try a target margin and see the price you would need. Nothing is changed",
     `<label>Product <select name="product">${productOptions()}</select></label>
      <label>Target margin to test (%) <input name="target" inputmode="decimal" value="${esc(data.settings.target)}"></label>`, "Calculate", "simulate"),
 };
 
 async function drawReport() {
-  subPage("Profit report", "Margin = (selling price - latest cost) / selling price. \"!\" marks products below target.",
+  subPage("Profit report", "Margin = (selling price - latest cost) / selling price. \"!\" marks products below target",
     `<div class="actions"><button class="secondary" type="button" id="save">${icon("file")} Save reports to file</button></div>
      <pre class="report" id="rep">Loading...</pre><pre class="report" id="rep2"></pre>`);
   $("save").addEventListener("click", async () => {
@@ -570,7 +589,7 @@ function drawSheet(keepProduct) {
   $("sheetPanel").innerHTML = `
     <div class="sheet-head"><h2 id="sheetTitle">Record</h2>
       <button class="icon-btn" type="button" id="sheetClose" aria-label="Close">${icon("close")}</button></div>
-    <div class="seg" role="tablist" aria-label="Record type">
+    <div class="seg full" role="tablist" aria-label="Record type">
       <button type="button" role="tab" aria-selected="${buy}" data-mode="purchase">Purchase (stock in)</button>
       <button type="button" role="tab" aria-selected="${!buy}" data-mode="sale">Sale (stock out)</button>
     </div>

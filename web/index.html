@@ -3,28 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0d253d">
+  <meta name="theme-color" content="#ffffff">
   <title>PriceHikeAlert</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230d253d%22/%3E%3Cpath d=%22M7 22l6-6 4 4 8-10%22 stroke=%22%23f0542d%22 stroke-width=%223.2%22 fill=%22none%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Login: two one-tap demo accounts, plus a normal form -->
+  <!-- Login: two one-tap demo accounts, plus a normal form; on a computer a preview of the home screen -->
   <main id="login" class="login hidden">
-    <section class="login-hero mesh">
+    <section class="login-main">
       <div class="logo"><span class="logo-mark" aria-hidden="true"></span>PriceHikeAlert</div>
-      <h1>See when supplier price hikes eat your profit.</h1>
-      <p>Java checks every delivery cost against the ones before it. AI drafts the message to your supplier.</p>
-    </section>
-    <section class="login-body">
-      <p class="eyebrow">Try the demo shop</p>
+      <h1>See which supplier price hikes are eating your margin</h1>
+      <p class="lede">Record each delivery. Java compares its cost with the three before it, and AI drafts the message to your supplier.</p>
+      <p class="login-label">Open the demo shop as</p>
       <div class="quick">
         <button type="button" class="quick-btn" data-user="owner" data-pass="owner123">
           <span class="quick-title">Owner</span>
-          <span class="quick-desc">Alerts, AI messages, prices and reports</span>
+          <span class="quick-desc">Price hikes, supplier messages, prices and reports</span>
         </button>
         <button type="button" class="quick-btn" data-user="staff" data-pass="staff123">
           <span class="quick-title">Staff</span>
@@ -40,11 +38,23 @@
           <p class="hint">Demo accounts: owner / owner123 and staff / staff123</p>
         </form>
       </details>
-      <p class="note">WIX1002 FOP Hackathon &middot; Track 5 Business &amp; Productivity &middot; SDG 8</p>
+      <p class="note">WIX1002 FOP Hackathon &middot; Track 5 Business and Productivity &middot; SDG 8</p>
     </section>
+    <aside class="login-preview" aria-hidden="true">
+      <div class="preview">
+        <p class="kpi-label">Extra paid on the latest deliveries (demo shop)</p>
+        <p class="kpi-value">RM203.00</p>
+        <div class="table">
+          <div class="thead"><span>Product</span><span class="r">Rise</span><span class="r">Extra paid</span></div>
+          <div class="trow"><span><b>Milo 1kg</b><small>Borong Jaya Trading</small></span><span class="r num up">+14.0%</span><span class="r num">RM70.00</span></div>
+          <div class="trow"><span><b>Minyak Masak 5kg</b><small>Pemborong Seri Murni</small></span><span class="r num up">+17.1%</span><span class="r num">RM70.00</span></div>
+          <div class="trow"><span><b>Telur Gred A (30 biji)</b><small>Borong Jaya Trading</small></span><span class="r num up">+16.0%</span><span class="r num">RM63.00</span></div>
+        </div>
+      </div>
+    </aside>
   </main>
 
-  <!-- Main app: top bar, tab bar (bottom on phones, left on desktop), page area -->
+  <!-- Main app: top bar, tab bar (bottom on phones, sidebar on a computer), page area -->
   <div id="app" class="hidden">
     <header class="top">
       <div class="logo"><span class="logo-mark" aria-hidden="true"></span>PriceHikeAlert</div>
