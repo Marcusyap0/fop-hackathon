@@ -44,7 +44,7 @@ public class AlertsPage extends Page {
             } catch (InvalidInputException e) {
                 margin = "-";
             }
-            String cheapest = "-";
+            String cheapest = "Only one supplier";
             PurchaseRecord best = analyzer.getCheapestLatestPrice(a.getProduct().getId());
             if (best != null) {
                 Supplier s = store.findSupplier(best.getSupplierId());

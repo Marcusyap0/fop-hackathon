@@ -18,7 +18,8 @@ public class AddSupplierPage extends Page {
 
     public AddSupplierPage(MainFrame app) {
         super(app, "Add a supplier", "Suppliers appear in the purchase form and in the price comparison.");
-        addRow("Supplier ID (e.g. S004)", idField);
+        idField.setEditable(false); // the ID is made by Store.nextSupplierId()
+        addRow("Supplier ID (made for you)", idField);
         addRow("Supplier name", nameField);
         addRow("Contact (phone or email)", contactField);
         addButton("Add supplier");
@@ -27,14 +28,15 @@ public class AddSupplierPage extends Page {
     @Override
     public void refresh() {
         clearMessage();
+        idField.setText(app.getStore().nextSupplierId());
     }
 
     @Override
     public void actionPerformed(ActionEvent e) {
         try {
-            app.getStore().createSupplier(app.getUser(), idField.getText(), nameField.getText(), contactField.getText());
-            showSuccess("Supplier " + idField.getText().trim().toUpperCase() + " added.");
-            idField.setText("");
+            String id = app.getStore().createSupplier(app.getUser(), nameField.getText(), contactField.getText());
+            showSuccess("Supplier " + id + " added.");
+            idField.setText(app.getStore().nextSupplierId());
             nameField.setText("");
             contactField.setText("");
         } catch (PermissionDeniedException ex) {

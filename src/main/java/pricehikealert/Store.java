@@ -70,6 +70,64 @@ public class Store {
         return null;
     }
 
+    /**
+     * Search: the products whose ID or name contains the keyword (not case-sensitive).
+     * An empty keyword returns every product. The first loop counts the matches,
+     * the second fills an array of exactly that size.
+     */
+    public Product[] searchProducts(String keyword) {
+        String key = (keyword == null) ? "" : keyword.trim().toLowerCase();
+        int count = 0;
+        for (int i = 0; i < productCount; i++) {
+            if (matches(products[i], key)) {
+                count++;
+            }
+        }
+        Product[] result = new Product[count];
+        int next = 0;
+        for (int i = 0; i < productCount; i++) {
+            if (matches(products[i], key)) {
+                result[next] = products[i];
+                next++;
+            }
+        }
+        return result;
+    }
+
+    private boolean matches(Product product, String key) {
+        return product.getId().toLowerCase().contains(key) || product.getName().toLowerCase().contains(key);
+    }
+
+    /** The next free product ID, e.g. P007 when P006 is the biggest, so nobody has to type an ID. */
+    public String nextProductId() {
+        int biggest = 0;
+        for (int i = 0; i < productCount; i++) {
+            biggest = Math.max(biggest, idNumber(products[i].getId(), "P"));
+        }
+        return String.format("P%03d", biggest + 1);
+    }
+
+    /** The next free supplier ID, e.g. S004 when S003 is the biggest. */
+    public String nextSupplierId() {
+        int biggest = 0;
+        for (int i = 0; i < supplierCount; i++) {
+            biggest = Math.max(biggest, idNumber(suppliers[i].getId(), "S"));
+        }
+        return String.format("S%03d", biggest + 1);
+    }
+
+    /** The number part of an ID such as P012 (gives 12), or 0 if the ID has another form. */
+    private int idNumber(String id, String prefix) {
+        if (!id.toUpperCase().startsWith(prefix)) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(id.substring(prefix.length()));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     /** Returns the supplier with this ID, or null if there is none. */
     public Supplier findSupplier(String id) {
         for (int i = 0; i < supplierCount; i++) {
@@ -255,6 +313,23 @@ public class Store {
         }
         addProduct(new Product(id.trim().toUpperCase(), name.trim(), sellingPrice, 0));
         save();
+    }
+
+    /** Owner only: adds a new product with the next free ID (see nextProductId). Returns that ID. */
+    public String createProduct(User user, String name, double sellingPrice)
+            throws PermissionDeniedException, InvalidInputException, InvalidPriceException,
+            DuplicateIdException, IOException {
+        String id = nextProductId();
+        createProduct(user, id, name, sellingPrice);
+        return id;
+    }
+
+    /** Owner only: adds a new supplier with the next free ID (see nextSupplierId). Returns that ID. */
+    public String createSupplier(User user, String name, String contact)
+            throws PermissionDeniedException, InvalidInputException, DuplicateIdException, IOException {
+        String id = nextSupplierId();
+        createSupplier(user, id, name, contact);
+        return id;
     }
 
     /** Owner only: adds a new supplier. */

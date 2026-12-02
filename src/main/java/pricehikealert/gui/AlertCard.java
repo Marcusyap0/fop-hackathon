@@ -83,7 +83,7 @@ public class AlertCard extends RoundPanel implements ActionListener {
             margin = "-";
         }
         PurchaseRecord cheapest = analyzer.getCheapestLatestPrice(productId);
-        String cheapestText = "-";
+        String cheapestText = "";
         if (cheapest != null) {
             Supplier s = app.getStore().findSupplier(cheapest.getSupplierId());
             cheapestText = String.format("<html>RM%.2f<br><font color='#64748d'>%s</font></html>", cheapest.getUnitCost(),
@@ -95,7 +95,9 @@ public class AlertCard extends RoundPanel implements ActionListener {
         facts.add(fact("COST", String.format("RM%.2f → RM%.2f", alert.getPreviousAverageCost(), alert.getLatestCost()), false));
         facts.add(fact("EXTRA PAID", String.format("RM%.2f", analyzer.getExtraCost(alert)), true));
         facts.add(fact("MARGIN NOW", margin, false));
-        facts.add(fact("CHEAPEST LATEST", cheapestText, false));
+        if (cheapest != null) { // only shown when two or more suppliers sell this product
+            facts.add(fact("CHEAPEST LATEST", cheapestText, false));
+        }
         add(fullWidth(facts));
 
         // AI button; the language is chosen once at the top of the page (MainFrame keeps it)

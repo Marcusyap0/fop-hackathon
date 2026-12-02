@@ -166,7 +166,7 @@ public class RecordPage extends Page {
 
         Product product = app.getStore().getProduct(productId);
         CostAlert alert = app.getAnalyzer().checkForAlert(product);
-        if (alert != null) {
+        if (alert != null && app.getUser().canManagePricing()) { // price hikes are shown to the Owner only
             showWarning(String.format("Saved. PRICE-HIKE ALERT: %s cost is up %.1f%% (RM%.2f -> RM%.2f). See Home.",
                     product.getName(), alert.getIncreasePercent(), alert.getPreviousAverageCost(), alert.getLatestCost()));
         } else {

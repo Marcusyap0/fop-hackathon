@@ -27,6 +27,18 @@ public class SelfCheck {
         check("P001 rise is 14.0%", near(analyzer.checkForAlert(store.findProduct("P001")).getIncreasePercent(), 14.0));
         check("suggested price for cost 28.50 at 20% is 35.625", near(analyzer.suggestPrice(28.5, 20), 35.625));
         check("P001 has latest prices from 2 suppliers", analyzer.getLatestPricePerSupplier("P001").length == 2);
+        check("cheapest is shown for P001 (2 suppliers)", analyzer.getCheapestLatestPrice("P001") != null);
+        check("no cheapest for P002 (only 1 supplier)",
+                analyzer.getLatestPricePerSupplier("P002").length == 1 && analyzer.getCheapestLatestPrice("P002") == null);
+
+        // Search and automatic IDs
+        check("search \"milo\" finds only P001", store.searchProducts("milo").length == 1
+                && store.searchProducts("MILO")[0].getId().equals("P001"));
+        check("empty search returns every product", store.searchProducts("").length == store.getProductCount());
+        check("search with no match returns an empty array", store.searchProducts("durian").length == 0);
+        check("next product ID is P007", store.nextProductId().equals("P007"));
+        check("next supplier ID is S00" + (store.getSupplierCount() + 1),
+                store.nextSupplierId().equals("S00" + (store.getSupplierCount() + 1)));
 
         // Dashboard numbers (worked out by hand from purchases.txt):
         // Milo (28.50-25.00)x20=70, Minyak (31.90-27.233)x15=70, Telur (15.20-13.10)x30=63 -> 203
@@ -95,6 +107,8 @@ public class SelfCheck {
         check("purchase raises stock 15 -> 20", store.findProduct("P006").getStock() == 20);
         check("P006 not alerted (10.50 -> 11.00 is +4.8%, below 10%)",
                 analyzer.checkForAlert(store.findProduct("P006")) == null);
+        String newId = store.createProduct(owner, "Kopi O 500g", 12.0);
+        check("new product gets ID P007, next is P008", newId.equals("P007") && store.nextProductId().equals("P008"));
         store.updateSettings(owner, 25, 4);
         check("with 4% threshold P006 (+4.8%) is alerted", analyzer.checkForAlert(store.findProduct("P006")) != null);
 

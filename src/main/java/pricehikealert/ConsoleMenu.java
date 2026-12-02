@@ -129,7 +129,7 @@ public class ConsoleMenu {
         System.out.println("Purchase saved. Stock of " + store.getProduct(productId).getName()
                 + " is now " + store.getProduct(productId).getStock() + ".");
         CostAlert alert = analyzer.checkForAlert(store.getProduct(productId));
-        if (alert != null) {
+        if (alert != null && user.canManagePricing()) { // price hikes are for the Owner only
             System.out.printf("PRICE-HIKE ALERT: cost is %.1f%% above the earlier average (RM%.2f).%n",
                     alert.getIncreasePercent(), alert.getPreviousAverageCost());
         }
@@ -143,26 +143,31 @@ public class ConsoleMenu {
         System.out.printf("Sale saved: %d x RM%.2f = RM%.2f%n", sale.getQuantity(), sale.getUnitPrice(), sale.getTotal());
     }
 
+    /** Shows the stock, or only the products whose ID or name matches what the user types. */
     private void viewStock() {
-        listProducts();
+        String keyword = readText("Search by name or ID (press Enter to show all): ");
+        Product[] found = store.searchProducts(keyword);
+        if (found.length == 0) {
+            System.out.println("No product matches \"" + keyword + "\".");
+            return;
+        }
+        printProducts(found, found.length);
     }
 
     private void addProduct() throws PermissionDeniedException, InvalidInputException, InvalidPriceException,
             DuplicateIdException, IOException {
-        String id = readText("New product ID (e.g. P007): ");
         String name = readText("Product name: ");
         double price = readDouble("Selling price (RM): ");
-        store.createProduct(user, id, name, price);
-        System.out.println("Product added with 0 stock. Record a purchase to add stock.");
+        String id = store.createProduct(user, name, price);
+        System.out.println("Product " + id + " added with 0 stock. Record a purchase to add stock.");
     }
 
     private void addSupplier() throws PermissionDeniedException, InvalidInputException, DuplicateIdException,
             IOException {
-        String id = readText("New supplier ID (e.g. S004): ");
         String name = readText("Supplier name: ");
         String contact = readText("Contact (phone or email): ");
-        store.createSupplier(user, id, name, contact);
-        System.out.println("Supplier added.");
+        String id = store.createSupplier(user, name, contact);
+        System.out.println("Supplier " + id + " added.");
     }
 
     private void changePrice() throws PermissionDeniedException, InvalidInputException, InvalidPriceException,
@@ -245,9 +250,13 @@ public class ConsoleMenu {
     // ---------- listing helpers ----------
 
     private void listProducts() {
+        printProducts(store.getProducts(), store.getProductCount());
+    }
+
+    private void printProducts(Product[] list, int count) {
         System.out.printf("%-6s %-24s %9s %6s%n", "ID", "Product", "Price", "Stock");
-        for (int i = 0; i < store.getProductCount(); i++) {
-            Product p = store.getProducts()[i];
+        for (int i = 0; i < count; i++) {
+            Product p = list[i];
             System.out.printf("%-6s %-24s %9.2f %6d%n", p.getId(), p.getName(), p.getSellingPrice(), p.getStock());
         }
     }

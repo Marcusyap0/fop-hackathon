@@ -3,6 +3,7 @@ package pricehikealert.gui;
 import java.awt.event.ActionEvent;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 import pricehikealert.InvalidInputException;
 import pricehikealert.Product;
@@ -12,14 +13,19 @@ import pricehikealert.Store;
 /**
  * StockPage - lists every product and its stock (menu item 3, Owner and Staff).
  * The Owner also sees latest cost and margin; Staff does not (decided by canManagePricing()).
+ * The search box keeps only products whose ID or name matches (Store.searchProducts loops over them).
  */
 public class StockPage extends Page {
 
     private DefaultTableModel model = new DefaultTableModel();
     private JTable table = new JTable(model);
+    private JTextField searchField = field();
 
     public StockPage(MainFrame app) {
         super(app, "Stock", "Every product, its selling price and how many are left.");
+        addRow("Search by name or ID", searchField);
+        addButton("Search");
+        searchField.addActionListener(this); // Enter also searches
         Theme.styleTable(table);
         body.add(new JScrollPane(table));
     }
@@ -37,8 +43,9 @@ public class StockPage extends Page {
             Theme.columnWidths(table, new int[] {60, 300, 100, 80});
         }
         model.setRowCount(0);
-        for (int i = 0; i < store.getProductCount(); i++) {
-            Product p = store.getProducts()[i];
+        Product[] found = store.searchProducts(searchField.getText());
+        for (int i = 0; i < found.length; i++) {
+            Product p = found[i];
             String price = String.format("%.2f", p.getSellingPrice());
             if (!owner) {
                 model.addRow(new Object[] {p.getId(), p.getName(), price, p.getStock()});
@@ -56,11 +63,15 @@ public class StockPage extends Page {
             }
             model.addRow(new Object[] {p.getId(), p.getName(), price, p.getStock(), cost, margin, analyzer.getStatus(p)});
         }
-        clearMessage();
+        if (found.length == 0) {
+            showWarning("No product matches \"" + searchField.getText().trim() + "\".");
+        } else {
+            clearMessage();
+        }
     }
 
     @Override
     public void actionPerformed(ActionEvent e) {
-        // this page has no buttons
+        refresh();
     }
 }

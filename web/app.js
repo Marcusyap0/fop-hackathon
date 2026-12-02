@@ -19,6 +19,7 @@ const ICONS = {
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   up: '<path d="M7 17 17 7M8 7h9v9"/>',
   message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   right: '<path d="m9 18 6-6-6-6"/>',
   left: '<path d="m15 18-6-6 6-6"/>',
@@ -309,7 +310,8 @@ function drawOwnerHome() {
       ${kpi("Below target margin", d.belowTarget, "target " + pct(data.settings.target) + "%, of " + n, "stock")}
       ${kpi("Low stock", d.lowStock, d.lowLevel + " or fewer left", "stock", d.lowStock > 0 ? "bad" : "")}
     </div>
-    ${alertsSection("h2")}`;
+    ${alertsSection("h2")}
+    ${marginSection()}`;
   bindStats();
   bindAlerts();
   if (!homeCounted) {
@@ -402,7 +404,7 @@ function alertCard(a) {
         <div><h3>${esc(a.product)}</h3><p>Latest delivery from ${esc(a.supplier)}</p></div>
         <span class="rise badge">${esc(a.rise)}</span>
       </header>
-      <p class="cheap"><span class="badge info">Cheapest latest price ${esc(a.cheapest)}</span></p>
+      ${a.cheapest === "-" ? "" : `<p class="cheap"><span class="badge info">Cheapest latest price ${esc(a.cheapest)}</span></p>`}
       ${costChart(a)}
       <dl class="facts">
         <div><dt>Cost, earlier average to latest</dt><dd class="num">${esc(a.before)} &rarr; ${esc(a.latest)}</dd></div>
@@ -503,10 +505,41 @@ function productRow(p) {
   return `<li class="row"><div class="row-main"><b>${esc(p.name)}</b><span>${sub}</span></div><div class="row-side">${side}</div></li>`;
 }
 
+// Products selling below the owner's target margin. Java decides which ones ("below"); JS only lists them.
+function marginSection() {
+  const below = data.products.filter((p) => p.below);
+  if (below.length === 0) return "";
+  return `<div class="section"><h2>Below your ${esc(pct(data.settings.target))}% target margin<span class="count">${below.length}</span></h2></div>
+    <ul class="list">${below.map(productRow).join("")}</ul>`;
+}
+
+let stockQuery = "";
+
 function drawStock() {
   $("page").innerHTML = `<header class="page-head"><h1 class="page-title">Stock</h1>
     <p class="page-sub">${data.products.length} products. Red means ${data.dashboard.lowLevel} or fewer left${data.user.owner ? ". Margin uses the latest delivery cost" : ""}</p></header>
-    <ul class="list">${data.products.map(productRow).join("")}</ul>`;
+    <label class="search">${icon("search")}<input id="stockSearch" type="search" placeholder="Search by name or ID" value="${esc(stockQuery)}" autocomplete="off" aria-label="Search products"></label>
+    <ul class="list" id="stockList">${data.products.map(productRow).join("")}</ul>`;
+  let timer;
+  $("stockSearch").addEventListener("input", (e) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => searchStock(e.target.value), 250);
+  });
+  if (stockQuery) searchStock(stockQuery);
+}
+
+// The search itself runs in Java (Store.searchProducts loops over the products); the page shows the IDs it returns.
+async function searchStock(q) {
+  stockQuery = q;
+  try {
+    const reply = await api("search", { q });
+    if (!$("stockList")) return;
+    const found = data.products.filter((p) => reply.ids.includes(p.id));
+    $("stockList").innerHTML = found.length ? found.map(productRow).join("")
+      : `<li class="empty"><b>No product matches "${esc(q)}"</b>Try part of the name, like "milo", or an ID like P001</li>`;
+  } catch (e) {
+    toast("error", e.message, e.error);
+  }
 }
 
 // ---------- more ----------
@@ -571,11 +604,11 @@ function formPage(heading, sub, fields, buttonText, action) {
 
 const ITEM_PAGES = {
   4: () => formPage("Add a product", "New products start with 0 stock. Record a purchase to add stock",
-    `<label>Product ID <input name="id" placeholder="e.g. P007" autocomplete="off"></label>
+    `<p class="sheet-info">The product ID (like P007) is made for you, so nobody can type it wrong</p>
      <label>Product name <input name="name" autocomplete="off"></label>
      <label>Selling price (RM) <input name="price" inputmode="decimal" autocomplete="off"></label>`, "Add product", "product"),
   5: () => formPage("Add a supplier", "Suppliers appear in the purchase form and the price comparison",
-    `<label>Supplier ID <input name="id" placeholder="e.g. S004" autocomplete="off"></label>
+    `<p class="sheet-info">The supplier ID (like S004) is made for you</p>
      <label>Supplier name <input name="name" autocomplete="off"></label>
      <label>Contact <input name="contact" placeholder="phone or email" autocomplete="off"></label>`, "Add supplier", "supplier"),
   6: () => formPage("Change selling price", "Only the owner can change prices. The stock page shows cost and margin",

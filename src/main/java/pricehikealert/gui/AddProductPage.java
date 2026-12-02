@@ -10,6 +10,7 @@ import pricehikealert.PermissionDeniedException;
 
 /**
  * AddProductPage - adds a new product with zero stock (menu item 4, Owner only).
+ * The ID is made by Store.nextProductId(), so nobody can mistype it; the box only shows it.
  */
 public class AddProductPage extends Page {
 
@@ -19,7 +20,8 @@ public class AddProductPage extends Page {
 
     public AddProductPage(MainFrame app) {
         super(app, "Add a product", "New products start with 0 stock. Record a purchase to add stock.");
-        addRow("Product ID (e.g. P007)", idField);
+        idField.setEditable(false);
+        addRow("Product ID (made for you)", idField);
         addRow("Product name", nameField);
         addRow("Selling price (RM)", priceField);
         addButton("Add product");
@@ -28,15 +30,16 @@ public class AddProductPage extends Page {
     @Override
     public void refresh() {
         clearMessage();
+        idField.setText(app.getStore().nextProductId());
     }
 
     @Override
     public void actionPerformed(ActionEvent e) {
         try {
             double price = readDouble(priceField, "Selling price");
-            app.getStore().createProduct(app.getUser(), idField.getText(), nameField.getText(), price);
-            showSuccess("Product " + idField.getText().trim().toUpperCase() + " added.");
-            idField.setText("");
+            String id = app.getStore().createProduct(app.getUser(), nameField.getText(), price);
+            showSuccess("Product " + id + " added.");
+            idField.setText(app.getStore().nextProductId());
             nameField.setText("");
             priceField.setText("");
         } catch (PermissionDeniedException ex) {

@@ -149,13 +149,13 @@ public class WebServer implements HttpHandler {
         }
         if (action.equals("product")) {
             store.checkMenuAccess(user, 4);
-            store.createProduct(user, param("id"), param("name"), readDouble("price", "Selling price"));
-            return ok("Product " + param("id").trim().toUpperCase() + " added with 0 stock.", false);
+            String id = store.createProduct(user, param("name"), readDouble("price", "Selling price"));
+            return ok("Product " + id + " added with 0 stock.", false);
         }
         if (action.equals("supplier")) {
             store.checkMenuAccess(user, 5);
-            store.createSupplier(user, param("id"), param("name"), param("contact"));
-            return ok("Supplier " + param("id").trim().toUpperCase() + " added.", false);
+            String id = store.createSupplier(user, param("name"), param("contact"));
+            return ok("Supplier " + id + " added.", false);
         }
         if (action.equals("price")) {
             store.checkMenuAccess(user, 6);
@@ -175,6 +175,15 @@ public class WebServer implements HttpHandler {
         if (action.equals("save-reports")) {
             store.checkMenuAccess(user, 9);
             return ok("Saved " + reports.saveProfitReport() + " and " + reports.saveAlertReport() + " on the server.", false);
+        }
+        if (action.equals("search")) {
+            store.checkMenuAccess(user, 3);
+            Product[] found = store.searchProducts(param("q"));
+            String ids = "[";
+            for (int i = 0; i < found.length; i++) {
+                ids = ids + (i > 0 ? "," : "") + quote(found[i].getId());
+            }
+            return "{\"ids\":" + ids + "]}";
         }
         if (action.equals("simulate")) {
             return simulate(user);
@@ -248,7 +257,7 @@ public class WebServer implements HttpHandler {
                     margin = "-";
                 }
                 json = json + ",\"cost\":" + quote(cost) + ",\"margin\":" + quote(margin)
-                        + ",\"status\":" + quote(analyzer.getStatus(p));
+                        + ",\"status\":" + quote(analyzer.getStatus(p)) + ",\"below\":" + isBelow(p);
             }
             json = json + "}";
         }
@@ -277,6 +286,15 @@ public class WebServer implements HttpHandler {
             json = json + ",\"alerts\":" + alertsJson();
         }
         return json + "}";
+    }
+
+    /** True if this product sells below the target margin; false if it has no purchase yet. */
+    private boolean isBelow(Product p) {
+        try {
+            return analyzer.hasPurchases(p.getId()) && analyzer.isBelowTarget(p);
+        } catch (InvalidInputException e) {
+            return false;
+        }
     }
 
     private String alertsJson() {
@@ -323,7 +341,7 @@ public class WebServer implements HttpHandler {
         store.recordPurchase(productId, param("supplier"), readInt("quantity", "Quantity"), readDouble("cost", "Unit cost"));
         Product product = store.getProduct(productId);
         CostAlert alert = analyzer.checkForAlert(product);
-        if (alert != null) {
+        if (alert != null && user.canManagePricing()) { // only the Owner is told about price hikes
             return ok(String.format("Saved. PRICE-HIKE ALERT: %s cost is up %.1f%% (RM%.2f -> RM%.2f).", product.getName(),
                     alert.getIncreasePercent(), alert.getPreviousAverageCost(), alert.getLatestCost()), true);
         }

@@ -338,3 +338,9 @@ form.card { max-width: 520px; }
   .chart .draw { stroke-dashoffset: 0; }
   .chart .pt, .chart .rise-label { opacity: 1; }
 }
+
+/* stock search box */
+.search { position: relative; display: block; margin: 0 0 12px; }
+.search svg.i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+.search input { margin: 0; padding-left: 36px; box-shadow: var(--shadow); border-color: transparent; }
+form .sheet-info { margin: 0 0 16px; }
