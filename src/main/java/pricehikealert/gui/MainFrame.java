@@ -3,12 +3,15 @@ package pricehikealert.gui;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import pricehikealert.InvalidInputException;
@@ -20,12 +23,18 @@ import pricehikealert.Store;
 import pricehikealert.User;
 
 /**
- * MainFrame - the main window after login: a header, a sidebar with one button per
- * menu item, and the page area. The sidebar comes from user.getMenuOptions(), so Owner
- * and Staff see different menus (polymorphism). Owner-only items are shown locked for
- * Staff; clicking one asks the back end, which throws PermissionDeniedException.
+ * MainFrame - the main window after login: a header, a sidebar and the page area.
+ * Sidebar: Record (purchase or sale), Home and Stock for everyone, then the Owner tools.
+ * Each sidebar entry is a menu item number from User.ALL_MENU_ITEMS (0 = Home), and the
+ * back end decides access with Store.checkMenuAccess: Staff can see the Owner tools but
+ * clicking one is refused with PermissionDeniedException.
  */
 public class MainFrame extends JFrame implements ActionListener {
+
+    private static final int HOME = 0;
+    private static final int RECORD = 1;   // menu items 1 and 2 share the Record page
+    private static final int STOCK = 3;
+    private static final int ASK_AI = 11;  // the AI lives on the alert cards on Home
 
     private Store store;
     private ProfitAnalyzer analyzer;
@@ -34,8 +43,10 @@ public class MainFrame extends JFrame implements ActionListener {
     private User user;
 
     private String[] items = User.getAllMenuItems();
-    private JButton[] menuButtons = new JButton[items.length];
-    private Page[] pages = new Page[items.length];
+    // Sidebar order: Record, Home, Stock, then Owner items 4-11.
+    private int[] navTargets = {RECORD, HOME, STOCK, 4, 5, 6, 7, 8, 9, 10, ASK_AI};
+    private JButton[] navButtons = new JButton[navTargets.length];
+    private Page[] pages = new Page[items.length + 1];   // index = menu item number, 0 = Home
     private JButton logoutButton = Theme.button("Log out", false);
 
     private CardLayout cards = new CardLayout();
@@ -50,82 +61,129 @@ public class MainFrame extends JFrame implements ActionListener {
         this.assistant = assistant;
         this.user = user;
 
-        // Header
+        // Header: logo on the left, who is logged in and Log out on the right
         JPanel header = new JPanel(new BorderLayout());
         header.setBackground(Theme.CANVAS);
         header.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.HAIRLINE),
-                BorderFactory.createEmptyBorder(12, 20, 12, 20)));
-        header.add(Theme.label("PriceHikeAlert", Theme.BOLD, Theme.PRIMARY), BorderLayout.WEST);
-        JPanel right = new JPanel();
+                BorderFactory.createEmptyBorder(10, 18, 10, 18)));
+        header.add(logo(), BorderLayout.WEST);
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         right.setOpaque(false);
-        right.add(Theme.label("Logged in as " + user, Theme.BODY, Theme.SLATE));
+        right.add(Theme.label("<html><b>" + user.getUsername() + "</b> · " + user.getRole() + "</html>", Theme.BODY, Theme.SLATE));
         right.add(logoutButton);
         header.add(right, BorderLayout.EAST);
         logoutButton.addActionListener(this);
 
-        // Sidebar: allowed items are normal buttons, the rest are marked "(Owner)"
+        // Sidebar
         JPanel sidebar = new JPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
-        sidebar.setBackground(Theme.SURFACE);
-        sidebar.setBorder(BorderFactory.createEmptyBorder(16, 12, 16, 12));
+        sidebar.setBackground(Theme.CANVAS);
+        sidebar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 0, 1, Theme.HAIRLINE),
+                BorderFactory.createEmptyBorder(16, 12, 16, 12)));
+        sidebar.setPreferredSize(new Dimension(300, 0));
         int allowed = user.getMenuOptions().length;
-        for (int i = 0; i < items.length; i++) {
-            String text = (i < allowed) ? items[i] : items[i] + "  (Owner)";
-            menuButtons[i] = Theme.button(text, false);
-            menuButtons[i].setHorizontalAlignment(JButton.LEFT);
-            menuButtons[i].setMaximumSize(new Dimension(420, 40));
-            if (i >= allowed) {
-                menuButtons[i].setForeground(Theme.STONE);
+        for (int i = 0; i < navTargets.length; i++) {
+            int target = navTargets[i];
+            if (target == 4) {
+                sidebar.add(Box.createVerticalStrut(14));
+                JLabel ownerLabel = Theme.label(allowed < 4 ? "  OWNER TOOLS (LOCKED FOR STAFF)" : "  OWNER TOOLS",
+                        Theme.SMALL_BOLD, Theme.SLATE);
+                sidebar.add(ownerLabel);
+                sidebar.add(Box.createVerticalStrut(6));
             }
-            menuButtons[i].addActionListener(this);
-            sidebar.add(menuButtons[i]);
+            boolean locked = target > allowed;
+            String text = navText(target);
+            navButtons[i] = Theme.button(text, target == RECORD);
+            navButtons[i].setHorizontalAlignment(JButton.LEFT);
+            navButtons[i].setMaximumSize(new Dimension(276, 42));
+            navButtons[i].setAlignmentX(0);
+            if (target != RECORD) {
+                ((RoundButton) navButtons[i]).setEdge(null);
+            }
+            if (locked) {
+                navButtons[i].setForeground(Theme.STONE);
+            }
+            navButtons[i].addActionListener(this);
+            sidebar.add(navButtons[i]);
+            sidebar.add(Box.createVerticalStrut(target == RECORD ? 12 : 2));
         }
 
-        // Pages, only for the items this user may open
-        pageArea.setBackground(Theme.CANVAS);
-        for (int i = 0; i < allowed; i++) {
-            pages[i] = createPage(i + 1);
-            pageArea.add(pages[i], "page" + i);
+        // Pages: Home, Record and Stock for everyone; Owner pages only if allowed
+        pageArea.setBackground(Theme.SURFACE);
+        addPage(HOME, new DashboardPage(this));
+        addPage(RECORD, new RecordPage(this));
+        addPage(STOCK, new StockPage(this));
+        for (int n = 4; n <= 10 && n <= allowed; n++) {
+            addPage(n, createOwnerPage(n));
         }
 
         add(header, BorderLayout.NORTH);
         add(sidebar, BorderLayout.WEST);
         add(pageArea, BorderLayout.CENTER);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1240, 740);
+        setSize(1280, 800);
         setLocationRelativeTo(null);
-        openItem(3); // start on "View stock", which everyone may see
+        showPage(HOME);
     }
 
-    /** Creates the page for one menu item number (same numbers as the text menu). */
-    private Page createPage(int itemNumber) {
+    /** The small navy logo with an orange rising line, plus the name. */
+    private JPanel logo() {
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        p.setOpaque(false);
+        RoundPanel mark = new RoundPanel(new FlowLayout(FlowLayout.CENTER, 0, 2), Theme.INK, null, 8);
+        mark.setPreferredSize(new Dimension(30, 30));
+        mark.add(Theme.label("↗", Theme.HEADING, Theme.ORANGE));
+        p.add(mark);
+        p.add(Theme.label("PriceHikeAlert", Theme.HEADING, Theme.INK));
+        return p;
+    }
+
+    /** Sidebar text for a target: the shared menu text, or Home / Record. */
+    private String navText(int target) {
+        if (target == HOME) {
+            return "Home";
+        }
+        if (target == RECORD) {
+            return "+  Record purchase / sale";
+        }
+        if (target == 7) {
+            return "Target margin & alert threshold";
+        }
+        return items[target - 1];
+    }
+
+    private void addPage(int number, Page page) {
+        pages[number] = page;
+        pageArea.add(page, "page" + number);
+    }
+
+    /** Creates the Owner page for one menu item number (same numbers as the text menu). */
+    private Page createOwnerPage(int itemNumber) {
         switch (itemNumber) {
-            case 1: return new PurchasePage(this);
-            case 2: return new SalePage(this);
-            case 3: return new StockPage(this);
             case 4: return new AddProductPage(this);
             case 5: return new AddSupplierPage(this);
             case 6: return new PricePage(this);
             case 7: return new SettingsPage(this);
             case 8: return new AlertsPage(this);
             case 9: return new ReportPage(this);
-            case 10: return new SimulationPage(this);
-            default: return new AIPage(this);
+            default: return new SimulationPage(this);
         }
     }
 
-    /** Opens a menu item after the back end confirms this user may use it. */
-    private void openItem(int itemNumber) {
+    /** Opens a sidebar target after the back end confirms this user may use it. */
+    private void openItem(int target) {
         try {
-            store.checkMenuAccess(user, itemNumber);
-            int index = itemNumber - 1;
-            pages[index].refresh();
-            cards.show(pageArea, "page" + index);
-            for (int i = 0; i < menuButtons.length; i++) {
-                if (i < user.getMenuOptions().length) {
-                    menuButtons[i].setBackground(i == index ? Theme.MINT : Theme.SURFACE);
-                }
+            if (target != HOME) {
+                store.checkMenuAccess(user, target);
+            }
+            if (target == ASK_AI) {
+                showPage(HOME);
+            } else if (target == 2) {
+                showPage(RECORD); // a sale uses the Record page too
+            } else {
+                showPage(target);
             }
         } catch (PermissionDeniedException e) {
             JOptionPane.showMessageDialog(this, e.getMessage(), "PermissionDeniedException",
@@ -136,6 +194,24 @@ public class MainFrame extends JFrame implements ActionListener {
         }
     }
 
+    /** Shows a page with fresh data and highlights its sidebar button. */
+    private void showPage(int number) {
+        pages[number].refresh();
+        cards.show(pageArea, "page" + number);
+        for (int i = 0; i < navButtons.length; i++) {
+            if (navTargets[i] != RECORD && navTargets[i] <= user.getMenuOptions().length) {
+                navButtons[i].setBackground(navTargets[i] == number ? Theme.MINT : Theme.CANVAS);
+                navButtons[i].setForeground(navTargets[i] == number ? Theme.WARNING : Theme.INK);
+            }
+        }
+    }
+
+    /** Opens the Record page as a purchase (true) or a sale (false); used by the Staff home page. */
+    public void openRecord(boolean purchase) {
+        ((RecordPage) pages[RECORD]).setPurchaseMode(purchase);
+        openItem(purchase ? 1 : 2);
+    }
+
     /** Handles the sidebar buttons and Log out. */
     @Override
     public void actionPerformed(ActionEvent e) {
@@ -144,9 +220,9 @@ public class MainFrame extends JFrame implements ActionListener {
             dispose();
             return;
         }
-        for (int i = 0; i < menuButtons.length; i++) {
-            if (e.getSource() == menuButtons[i]) {
-                openItem(i + 1);
+        for (int i = 0; i < navButtons.length; i++) {
+            if (e.getSource() == navButtons[i]) {
+                openItem(navTargets[i]);
             }
         }
     }

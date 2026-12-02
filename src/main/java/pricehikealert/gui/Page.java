@@ -33,8 +33,8 @@ public abstract class Page extends JPanel implements ActionListener {
     public Page(MainFrame app, String title, String subtitle) {
         this.app = app;
         setLayout(new BorderLayout(0, 16));
-        setBackground(Theme.CANVAS);
-        setBorder(BorderFactory.createEmptyBorder(28, 32, 24, 32));
+        setBackground(Theme.SURFACE);
+        setBorder(BorderFactory.createEmptyBorder(26, 32, 20, 32));
 
         JPanel header = new JPanel();
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
@@ -67,7 +67,7 @@ public abstract class Page extends JPanel implements ActionListener {
             body.add(holder, BorderLayout.NORTH);
         }
         form.add(Theme.label(label, Theme.BODY, Theme.INK));
-        input.setPreferredSize(new java.awt.Dimension(300, 34));
+        input.setPreferredSize(new java.awt.Dimension(300, 38));
         form.add(input);
     }
 
@@ -88,7 +88,7 @@ public abstract class Page extends JPanel implements ActionListener {
     // ---------- messages ----------
 
     protected void showSuccess(String text) {
-        message.setForeground(Theme.PRIMARY);
+        message.setForeground(Theme.SUCCESS);
         message.setText(text);
     }
 

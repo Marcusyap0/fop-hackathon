@@ -8,9 +8,11 @@ supplier raised the price; AI explains the numbers in plain words and drafts a m
 ## How to run (NetBeans)
 
 1. File > Open Project, choose this folder (it is a Maven project, no extra libraries).
-2. Run the project (F6). The login window opens.
+2. Run the project (F6). The login window opens; "Try as Owner" / "Try as Staff" log in with one click.
    - Owner: `owner` / `owner123` (all 11 features)
    - Staff: `staff` / `staff123` (purchase, sale, stock; Owner-only items are locked)
+   - Home shows the extra money paid because of price hikes, and one card per alert with its cost trend
+     and the AI button. Purchases and sales are recorded on one Record page.
 3. Text menu instead of the GUI: right-click `ConsoleMain.java` > Run File.
 
 The program reads and writes files relative to this folder, so always run it from here
@@ -25,8 +27,10 @@ calculations stay in Java. Run it locally: right-click `web/WebServer.java` > Ru
 Online it runs on Render from the `Dockerfile` (`render.yaml` sets it up). The API key is given to Render as the
 environment variable `ILMU_API_KEY` and written into `config.txt` when the server starts; it is never in GitHub.
 On the free plan the server sleeps after 15 idle minutes and starts again from the demo data. The Owner's
-"Reset demo data" button (on the Stock page) restores the demo data at any time, and AI requests are limited
+"Reset demo data" button (under More) restores the demo data at any time, and AI requests are limited
 to 30 per hour to protect the API credit.
+
+Both the web page and the Swing GUI follow `DESIGN.md` (navy + orange "Mesh" style).
 
 ## Setting up the AI (for evaluators)
 
