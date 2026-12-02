@@ -12,6 +12,7 @@ const $ = (id) => document.getElementById(id);
 
 // ---------- icons (inline SVG, Lucide-style outlines) ----------
 const ICONS = {
+  warn: '<path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
   home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
   box: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -299,6 +300,9 @@ function drawOwnerHome() {
   $("page").innerHTML = `
     <header class="page-head"><h1 class="page-title">Overview</h1>
       <p class="page-sub">Cost of each product's latest delivery, compared with the three deliveries before it</p></header>
+    ${d.alerts > 0 ? `<div class="banner" role="status">${icon("warn")}<div>
+      <b>${d.alerts === 1 ? "1 product" : d.alerts + " products"} came in above the earlier average</b>
+      <p>You paid ${esc(d.extraCost)} more on the latest deliveries. Pick a row to see its cost history and draft a message to the supplier</p></div></div>` : ""}
     <div class="kpis four">
       ${kpi("Extra paid on the latest deliveries", d.extraCost, d.alerts + (d.alerts === 1 ? " product" : " products") + " above the earlier average", "item-8", "key")}
       ${kpi("Price hikes", d.alerts, "rise above " + pct(data.settings.threshold) + "%", "item-8")}
@@ -396,14 +400,14 @@ function alertCard(a) {
     <article class="alert-card" data-id="${esc(a.id)}">
       <header>
         <div><h3>${esc(a.product)}</h3><p>Latest delivery from ${esc(a.supplier)}</p></div>
-        <span class="rise">${esc(a.rise)}</span>
+        <span class="rise badge">${esc(a.rise)}</span>
       </header>
+      <p class="cheap"><span class="badge info">Cheapest latest price ${esc(a.cheapest)}</span></p>
       ${costChart(a)}
       <dl class="facts">
         <div><dt>Cost, earlier average to latest</dt><dd class="num">${esc(a.before)} &rarr; ${esc(a.latest)}</dd></div>
         <div><dt>Extra paid on this delivery</dt><dd class="num key">${esc(a.extra)}</dd></div>
         <div><dt>Margin now</dt><dd class="num">${esc(a.margin)}</dd></div>
-        <div><dt>Cheapest latest price</dt><dd class="num">${esc(a.cheapest.split(" from ")[0])}<small>${esc(a.cheapest.split(" from ")[1] || "")}</small></dd></div>
       </dl>
       <button class="primary ai-go" type="button">${aiButtonText(!!aiReplies[a.id])}</button>
       <div class="ai-out ${aiReplies[a.id] ? "" : "hidden"}">${aiReplies[a.id] ? replyHtml(aiReplies[a.id]) : ""}</div>
@@ -424,7 +428,7 @@ function alertsSection(headTag) {
     const on = a.id === selectedAlert;
     return `<button class="trow ${on ? "on" : ""}" type="button" aria-expanded="${on}" data-pick="${esc(a.id)}">
         <span><b>${esc(a.product)}</b><small>${esc(a.supplier)}</small></span>
-        <span class="r num up">${esc(a.rise)}</span><span class="r num">${esc(a.extra)}</span></button>`
+        <span class="r"><span class="badge">${esc(a.rise)}</span></span><span class="r num">${esc(a.extra)}</span></button>`
       + (on && !isWide() ? `<div class="detail-inline">${alertCard(a)}</div>` : "");
   }).join("");
   const table = `<div class="table"><div class="thead"><span>Product</span><span class="r">Rise</span><span class="r">Extra paid</span></div>${rows}</div>`;

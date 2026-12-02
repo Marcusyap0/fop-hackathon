@@ -30,7 +30,7 @@ On the free plan the server sleeps after 15 idle minutes and starts again from t
 "Reset demo data" button (under More on a phone, at the bottom of the sidebar on a computer) restores the demo data at any time, and AI requests are limited
 to 30 per hour to protect the API credit.
 
-The web page uses a quiet ledger style (grey-white, one orange accent, IBM Plex fonts). The Swing GUI still uses the earlier navy + orange style in `DESIGN.md`.
+The web page uses a shop-admin style based on Shopify Polaris (dark top bar, grey page, white cards, orange badges for price rises, Inter font). The Swing GUI still uses the earlier navy + orange style in `DESIGN.md`.
 
 ## Setting up the AI (for evaluators)
 
