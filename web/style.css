@@ -223,6 +223,8 @@ pre.report { margin: 0 0 14px; padding: 16px; overflow-x: auto; background: #fff
 .sheet-panel::before { content: ""; display: block; width: 40px; height: 5px; margin: 0 auto 12px; border-radius: 3px; background: var(--line); }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .sheet-head h2 { margin: 0; font-family: var(--display); font-weight: 500; font-size: 22px; }
+.sheet-error { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: var(--red-soft); color: #7d0f26; font-size: 14px; }
+.sheet-error b { display: block; font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; margin-bottom: 2px; }
 .sheet-info { margin: -6px 0 14px; font-size: 14px; color: var(--mute); }
 @media (min-width: 900px) {
   .sheet-panel { left: 50%; right: auto; bottom: auto; top: 50%; width: 460px; transform: translate(-50%, -50%); border-radius: 22px; animation: fade .2s ease; }

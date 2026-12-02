@@ -271,13 +271,13 @@ function alertCards() {
     return `<div class="card empty"><b>No price hikes right now</b>Every latest delivery is within ${esc(pct(data.settings.threshold))}% of the ones before it.</div>`;
   }
   const languages = data.languages.map((l, i) => `<button type="button" role="radio" aria-checked="${i === 2}" data-lang="${i}">${esc(SHORT_LANG[i] || l)}</button>`).join("");
-  return `<div class="cards">` + data.alerts.map((a) => `
+  return `<div class="cards">` + data.alerts.map((a, i) => `
     <article class="card alert-card" data-id="${esc(a.id)}">
       <header>
         <div><h4>${esc(a.product)}</h4><p class="muted">Latest delivery from ${esc(a.supplier)}</p></div>
         <span class="badge up">${icon("up")}${esc(a.rise)}</span>
       </header>
-      ${sparkline(a.trend, "Cost of the last " + a.trend.length + " deliveries: RM" + a.trend.map((v) => v.toFixed(2)).join(", RM"), a.id)}
+      ${sparkline(a.trend, "Cost of the last " + a.trend.length + " deliveries: RM" + a.trend.map((v) => v.toFixed(2)).join(", RM"), i)}
       <div class="spark-labels"><span>Last ${a.trend.length} deliveries</span><span>Latest ${esc(a.latest)}</span></div>
       <dl class="facts">
         <div><dt>Cost</dt><dd>${esc(a.before)} &rarr; ${esc(a.latest)}</dd></div>
@@ -496,6 +496,7 @@ function drawSheet(keepProduct) {
       ${buy ? `<label>Supplier <select name="supplier">${supplierOptions()}</select></label>` : ""}
       <label>Quantity <input name="quantity" inputmode="numeric" placeholder="${buy ? "e.g. 10" : "e.g. 3"}" autocomplete="off"></label>
       ${buy ? `<label>Unit cost (RM) <input name="cost" inputmode="decimal" placeholder="e.g. 12.50" autocomplete="off"></label>` : ""}
+      <p class="sheet-error hidden" id="recError" role="alert"></p>
       <button class="primary wide" type="submit">${buy ? "Save purchase" : "Save sale"}</button>
       <p class="hint">${buy ? "Java checks the new cost against the last 3 deliveries and warns you about a price hike."
         : "Uses the current selling price. You cannot sell more than you have."}</p>
@@ -522,7 +523,9 @@ function drawSheet(keepProduct) {
       toast(reply.warning ? "warn" : "ok", reply.message, reply.warning ? "Price-hike alert" : "Saved");
       await refresh();
     } catch (e) {
-      showError(e);
+      // shown inside the sheet, so it never covers the Save button on a phone
+      $("recError").innerHTML = `<b>${esc(e.error || "Error")}</b>${esc(e.message || "Something went wrong.")}`;
+      $("recError").classList.remove("hidden");
       button.disabled = false;
     }
   });

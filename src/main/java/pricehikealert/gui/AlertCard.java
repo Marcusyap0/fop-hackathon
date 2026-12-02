@@ -176,12 +176,12 @@ public class AlertCard extends RoundPanel implements ActionListener {
         } catch (AIServiceException ex) {
             results.setVisible(false);
             status.setForeground(Theme.WARNING);
-            status.setText("<html>AIServiceException caught: " + ex.getMessage()
-                    + " Alerts, reports and pricing simulation still work without AI.</html>");
+            status.setText(wrap("AIServiceException caught: " + ex.getMessage()
+                    + " Alerts, reports and pricing simulation still work without AI."));
         } catch (InvalidInputException ex) {
             results.setVisible(false);
             status.setForeground(Theme.ERROR);
-            status.setText("InvalidInputException: " + ex.getMessage());
+            status.setText(wrap("InvalidInputException: " + ex.getMessage()));
         }
         askButton.setText("Draft again with AI");
         askButton.setEnabled(true);

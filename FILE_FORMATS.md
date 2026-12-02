@@ -16,6 +16,9 @@ Every file is rewritten after each change.
 
 Purchases and sales are kept in the order they happened: the last purchase of a product is its latest cost.
 
+`demo-data/` holds a clean copy of the same six files in the same formats. The Owner's "Reset demo data"
+(web version) copies it over `data/`.
+
 ## Output files
 
 | File | Written by | Content |
@@ -23,4 +26,4 @@ Purchases and sales are kept in the order they happened: the last purchase of a 
 | `reports/profit_report.txt` | "View profit report" > Save | One row per product: price, latest cost, margin, units sold, revenue; `! below target` flag |
 | `reports/alert_report.txt` | "View price-hike alerts" > Save | Each alerted product: earlier average cost, latest cost, rise %, latest price from each supplier |
 | `ai_log.txt` | Every AI reply shown | Header `=== date-time \| user \| product \| language ===`, then the full reply, then a blank line |
-| `config.txt` | You (not in GitHub) | `apiUrl=...`, `model=...`, `key=...` |
+| `config.txt` | You (not in GitHub) | `apiUrl=...`, `model=...`, `key=...`, optional `maxCallsPerHour=30` |
