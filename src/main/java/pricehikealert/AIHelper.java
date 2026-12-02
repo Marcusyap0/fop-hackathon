@@ -26,6 +26,11 @@ public class AIHelper {
     private String model = "ilmu-v3.1";
     private String key = "";
 
+    /** Most AI requests allowed per hour (0 = no limit). Protects the API credit on a public demo. */
+    private int maxCallsPerHour = 0;
+    private long windowStart = 0;
+    private int callsInWindow = 0;
+
     /** Reads settings from the config file. A missing file just means "no key". */
     public AIHelper(String configPath) {
         try {
@@ -44,6 +49,12 @@ public class AIHelper {
                     model = value;
                 } else if (name.equals("key")) {
                     key = value;
+                } else if (name.equals("maxCallsPerHour")) {
+                    try {
+                        maxCallsPerHour = Integer.parseInt(value);
+                    } catch (NumberFormatException e) {
+                        maxCallsPerHour = 0; // a bad value means no limit
+                    }
                 }
             }
             reader.close();
@@ -69,6 +80,7 @@ public class AIHelper {
         if (!hasKey()) {
             throw new AIServiceException("No API key in config.txt.");
         }
+        checkRateLimit();
         String body = "{\"model\":\"" + escapeJson(model) + "\",\"messages\":[{\"role\":\"user\",\"content\":\""
                 + escapeJson(prompt) + "\"}]}";
         try {
@@ -95,6 +107,27 @@ public class AIHelper {
             throw new AIServiceException("Cannot reach the AI service (" + e.getClass().getSimpleName()
                     + "). Check the internet connection.");
         }
+    }
+
+    /**
+     * Counts requests in the current one-hour window and throws once the limit is reached.
+     * The window restarts one hour after it began.
+     */
+    private void checkRateLimit() throws AIServiceException {
+        if (maxCallsPerHour <= 0) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - windowStart >= 60L * 60 * 1000) {
+            windowStart = now;
+            callsInWindow = 0;
+        }
+        if (callsInWindow >= maxCallsPerHour) {
+            long minutesLeft = (windowStart + 60L * 60 * 1000 - now) / 60000 + 1;
+            throw new AIServiceException("The AI is busy: the limit of " + maxCallsPerHour
+                    + " requests per hour was reached. Try again in about " + minutesLeft + " minutes.");
+        }
+        callsInWindow++;
     }
 
     /** Reads a whole stream as UTF-8 text. Returns "" for a null stream. */
@@ -184,7 +217,7 @@ public class AIHelper {
     }
 
     /** Escapes text so it can sit inside a JSON string. */
-    static String escapeJson(String text) {
+    public static String escapeJson(String text) {
         String result = "";
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);

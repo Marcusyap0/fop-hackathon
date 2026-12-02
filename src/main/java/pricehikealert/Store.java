@@ -295,6 +295,24 @@ public class Store {
         save();
     }
 
+    /**
+     * Owner only: replaces all data with the clean demo data from demoFolder and loads it again.
+     * Used before a live demo, after visitors have changed things.
+     */
+    public void resetToDemo(User user, String demoFolder) throws PermissionDeniedException, IOException {
+        requirePricingPermission(user, "reset the demo data");
+        if (files == null) {
+            return;
+        }
+        files.copyAllFrom(demoFolder);
+        userCount = 0;
+        productCount = 0;
+        supplierCount = 0;
+        purchaseCount = 0;
+        saleCount = 0;
+        files.loadAll(this);
+    }
+
     /** Writes everything to the data files, if this store was opened with a FileManager. */
     public void save() throws IOException {
         if (files != null) {

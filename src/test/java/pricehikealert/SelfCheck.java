@@ -138,6 +138,24 @@ public class SelfCheck {
         } catch (AIServiceException e) {
             check("unreachable server -> AIServiceException", true);
         }
+        // Rate limit: with maxCallsPerHour=1 the second request is refused before any network use.
+        w = new java.io.PrintWriter(badConfig);
+        w.println("apiUrl=https://no-such-host.invalid/v1/chat/completions");
+        w.println("key=sk-test");
+        w.println("maxCallsPerHour=1");
+        w.close();
+        AIHelper limited = new AIHelper(badConfig.getPath());
+        try {
+            limited.ask("first");
+        } catch (AIServiceException e) {
+            // expected: host does not exist
+        }
+        try {
+            limited.ask("second");
+            check("AI rate limit refuses the 2nd call", false);
+        } catch (AIServiceException e) {
+            check("AI rate limit refuses the 2nd call", e.getMessage().indexOf("limit of 1") >= 0);
+        }
         badConfig.delete();
 
         System.out.println();

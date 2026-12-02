@@ -1,0 +1,11 @@
+# Render Blueprint: one free web service built from the Dockerfile.
+services:
+  - type: web
+    name: pricehikealert
+    runtime: docker
+    plan: free
+    envVars:
+      - key: ILMU_API_KEY
+        sync: false   # Render asks for the value; it is never stored in GitHub
+      - key: AI_MAX_PER_HOUR
+        value: "30"

@@ -1,0 +1,3 @@
+S001|Borong Jaya Trading|012-3456789
+S002|Pemborong Seri Murni|03-41234567
+S003|Ah Seng Wholesale|016-7788990

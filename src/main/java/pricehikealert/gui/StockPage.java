@@ -46,20 +46,15 @@ public class StockPage extends Page {
             }
             String cost = "-";
             String margin = "-";
-            String status = "No purchase yet";
             try {
                 if (analyzer.hasPurchases(p.getId())) {
                     cost = String.format("%.2f", analyzer.getLatestCost(p.getId()));
                     margin = String.format("%.1f%%", analyzer.getMarginPercent(p));
-                    status = analyzer.isBelowTarget(p) ? "Below target" : "OK";
-                    if (analyzer.checkForAlert(p) != null) {
-                        status = status + ", price hike";
-                    }
                 }
             } catch (InvalidInputException e) {
-                status = e.getMessage();
+                margin = "-";
             }
-            model.addRow(new Object[] {p.getId(), p.getName(), price, p.getStock(), cost, margin, status});
+            model.addRow(new Object[] {p.getId(), p.getName(), price, p.getStock(), cost, margin, analyzer.getStatus(p)});
         }
         clearMessage();
     }

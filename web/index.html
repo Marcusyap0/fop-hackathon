@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PriceHikeAlert</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%231f8a5b%22/%3E%3Cpath d=%22M8 22l6-6 4 4 7-9%22 stroke=%22white%22 stroke-width=%223%22 fill=%22none%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Web version of the GUI. This page only shows data and sends input;
+       every rule and calculation is done by the Java back end (WebServer.java). -->
+  <main id="login" class="login hidden">
+    <h1>PriceHikeAlert</h1>
+    <p class="sub">See which products supplier price hikes are eating into.</p>
+    <form id="loginForm">
+      <label>Username <input name="username" autocomplete="username" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary" type="submit">Log in</button>
+    </form>
+    <p class="hint">Try it: <b>owner</b> / owner123 (everything) or <b>staff</b> / staff123 (shop assistant)</p>
+    <p class="note">WIX1002 FOP Hackathon &middot; Track 5 Business &amp; Productivity &middot; SDG 8</p>
+  </main>
+
+  <div id="app" class="hidden">
+    <header class="top">
+      <span class="brand">PriceHikeAlert</span>
+      <span class="who" id="who"></span>
+      <button id="logout" class="ghost">Log out</button>
+    </header>
+    <nav id="menu"></nav>
+    <section id="page"></section>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>

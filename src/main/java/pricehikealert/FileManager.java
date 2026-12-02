@@ -209,9 +209,25 @@ public class FileManager {
         return fields;
     }
 
-    /** Reads all non-empty lines of a file (lines starting with # are comments). */
+    /** Every data file name, used when copying the demo data. */
+    public static final String[] DATA_FILES = {
+        "users.txt", "products.txt", "suppliers.txt", "purchases.txt", "sales.txt", "settings.txt"
+    };
+
+    /** Copies every data file from another folder (e.g. the clean demo data) into this folder. */
+    public void copyAllFrom(String otherFolder) throws IOException {
+        for (int i = 0; i < DATA_FILES.length; i++) {
+            writeLines(DATA_FILES[i], readFile(new File(otherFolder, DATA_FILES[i])));
+        }
+    }
+
+    /** Reads all non-empty lines of a data file in this folder. */
     private String[] readLines(String fileName) {
-        File file = new File(folder, fileName);
+        return readFile(new File(folder, fileName));
+    }
+
+    /** Reads all non-empty lines of a file (lines starting with # are comments). */
+    private String[] readFile(File file) {
         if (!file.exists()) {
             return new String[0];
         }

@@ -150,6 +150,23 @@ public class ProfitAnalyzer {
         return result;
     }
 
+    /** A short status for one product: "OK", "Below target", plus ", price hike" if alerted. */
+    public String getStatus(Product product) {
+        if (!hasPurchases(product.getId())) {
+            return "No purchase yet";
+        }
+        String status;
+        try {
+            status = isBelowTarget(product) ? "Below target" : "OK";
+        } catch (InvalidInputException e) {
+            return "No purchase yet";
+        }
+        if (checkForAlert(product) != null) {
+            status = status + ", price hike";
+        }
+        return status;
+    }
+
     /** Returns the supplier record with the lowest latest price for this product, or null if never bought. */
     public PurchaseRecord getCheapestLatestPrice(String productId) {
         PurchaseRecord[] bySupplier = getLatestPricePerSupplier(productId);

@@ -1,0 +1,478 @@
+package pricehikealert.web;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import com.sun.net.httpserver.HttpServer;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.util.Scanner;
+import java.util.UUID;
+import pricehikealert.AIHelper;
+import pricehikealert.AIServiceException;
+import pricehikealert.CostAlert;
+import pricehikealert.DuplicateIdException;
+import pricehikealert.FileManager;
+import pricehikealert.InsufficientStockException;
+import pricehikealert.InvalidInputException;
+import pricehikealert.InvalidPriceException;
+import pricehikealert.NegotiationAssistant;
+import pricehikealert.PermissionDeniedException;
+import pricehikealert.Product;
+import pricehikealert.ProfitAnalyzer;
+import pricehikealert.PurchaseRecord;
+import pricehikealert.ReportGenerator;
+import pricehikealert.SaleRecord;
+import pricehikealert.Store;
+import pricehikealert.Supplier;
+import pricehikealert.User;
+
+/**
+ * WebServer - the web version of the GUI. It uses Java's built-in HttpServer to
+ * (1) send the web page files in the "web" folder, and
+ * (2) answer the page's requests under /api/ by calling the same back-end classes as Swing.
+ * The page (JavaScript) only shows data and sends input; every rule and calculation is done here in Java.
+ * Replies are JSON text built with String methods. Requests are handled one at a time,
+ * so two visitors can never change the shop's arrays at the same moment.
+ */
+public class WebServer implements HttpHandler {
+
+    private static final int MAX_SESSIONS = 500;
+    private static final String WEB_FOLDER = "web";
+    private static final String DEMO_FOLDER = "demo-data";
+
+    private Store store;
+    private ProfitAnalyzer analyzer;
+    private ReportGenerator reports;
+    private NegotiationAssistant assistant;
+
+    // Logged-in visitors: token[i] belongs to sessionUser[i]. Oldest is replaced when full.
+    private String[] sessionTokens = new String[MAX_SESSIONS];
+    private User[] sessionUsers = new User[MAX_SESSIONS];
+    private int sessionCount = 0;
+    private int nextSessionSlot = 0;
+
+    // Parameters of the request being handled (from the URL and the form body).
+    private String[] paramNames = new String[0];
+    private String[] paramValues = new String[0];
+
+    public WebServer(Store store, ProfitAnalyzer analyzer, ReportGenerator reports, NegotiationAssistant assistant) {
+        this.store = store;
+        this.analyzer = analyzer;
+        this.reports = reports;
+        this.assistant = assistant;
+    }
+
+    /** Starts the web server. The port comes from the PORT environment variable (Render sets it) or 8080. */
+    public static void main(String[] args) throws IOException {
+        Store store = new Store(new FileManager("data"));
+        ProfitAnalyzer analyzer = new ProfitAnalyzer(store);
+        ReportGenerator reports = new ReportGenerator(store, analyzer, "reports");
+        AIHelper ai = new AIHelper("config.txt");
+        NegotiationAssistant assistant = new NegotiationAssistant(store, analyzer, ai, "ai_log.txt");
+
+        int port = 8080;
+        String portText = System.getenv("PORT");
+        if (portText != null) {
+            port = Integer.parseInt(portText.trim());
+        }
+        HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
+        server.createContext("/", new WebServer(store, analyzer, reports, assistant));
+        server.start(); // no executor set: requests are handled one at a time
+        System.out.println("PriceHikeAlert web version running at http://localhost:" + port
+                + "  (AI key found: " + ai.hasKey() + ")");
+    }
+
+    // ---------- every request starts here ----------
+
+    @Override
+    public void handle(HttpExchange exchange) throws IOException {
+        String path = exchange.getRequestURI().getPath();
+        try {
+            if (path.startsWith("/api/")) {
+                readParams(exchange);
+                sendJson(exchange, 200, handleApi(path.substring(5)));
+            } else {
+                sendFile(exchange, path);
+            }
+        } catch (InvalidInputException e) {
+            sendError(exchange, 400, e);
+        } catch (InvalidPriceException e) {
+            sendError(exchange, 400, e);
+        } catch (InsufficientStockException e) {
+            sendError(exchange, 400, e);
+        } catch (DuplicateIdException e) {
+            sendError(exchange, 400, e);
+        } catch (PermissionDeniedException e) {
+            sendError(exchange, 403, e);
+        } catch (Exception e) {
+            // Anything unexpected becomes an error reply; the server itself keeps running.
+            sendError(exchange, 500, e);
+        }
+    }
+
+    /** Runs one API action and returns its JSON reply. */
+    private String handleApi(String action) throws Exception {
+        if (action.equals("login")) {
+            return login();
+        }
+        User user = currentUser();
+        if (action.equals("logout")) {
+            return logout();
+        }
+        if (action.equals("state")) {
+            return state(user);
+        }
+        if (action.equals("check")) {
+            store.checkMenuAccess(user, readInt("item", "Menu item"));
+            return "{\"ok\":true}";
+        }
+        if (action.equals("purchase")) {
+            return purchase(user);
+        }
+        if (action.equals("sale")) {
+            return sale(user);
+        }
+        if (action.equals("product")) {
+            store.checkMenuAccess(user, 4);
+            store.createProduct(user, param("id"), param("name"), readDouble("price", "Selling price"));
+            return ok("Product " + param("id").trim().toUpperCase() + " added with 0 stock.", false);
+        }
+        if (action.equals("supplier")) {
+            store.checkMenuAccess(user, 5);
+            store.createSupplier(user, param("id"), param("name"), param("contact"));
+            return ok("Supplier " + param("id").trim().toUpperCase() + " added.", false);
+        }
+        if (action.equals("price")) {
+            store.checkMenuAccess(user, 6);
+            double price = readDouble("price", "Selling price");
+            store.changeSellingPrice(user, param("product"), price);
+            return ok(String.format("%s now sells at RM%.2f.", store.getProduct(param("product")).getName(), price), false);
+        }
+        if (action.equals("settings")) {
+            store.checkMenuAccess(user, 7);
+            store.updateSettings(user, readDouble("target", "Target margin"), readDouble("threshold", "Alert threshold"));
+            return ok("Settings saved.", false);
+        }
+        if (action.equals("report")) {
+            store.checkMenuAccess(user, 9);
+            return "{\"profit\":" + quote(reports.buildProfitReport()) + ",\"alerts\":" + quote(reports.buildAlertReport()) + "}";
+        }
+        if (action.equals("save-reports")) {
+            store.checkMenuAccess(user, 9);
+            return ok("Saved " + reports.saveProfitReport() + " and " + reports.saveAlertReport() + " on the server.", false);
+        }
+        if (action.equals("simulate")) {
+            return simulate(user);
+        }
+        if (action.equals("ai")) {
+            return askAI(user);
+        }
+        if (action.equals("reset")) {
+            store.resetToDemo(user, DEMO_FOLDER);
+            return ok("Demo data restored.", false);
+        }
+        throw new InvalidInputException("Unknown action: " + action);
+    }
+
+    // ---------- actions ----------
+
+    private String login() throws InvalidInputException {
+        User user = store.login(param("username"), param("password"));
+        String token = UUID.randomUUID().toString();
+        sessionTokens[nextSessionSlot] = token;
+        sessionUsers[nextSessionSlot] = user;
+        nextSessionSlot = (nextSessionSlot + 1) % MAX_SESSIONS;
+        if (sessionCount < MAX_SESSIONS) {
+            sessionCount++;
+        }
+        return "{\"token\":" + quote(token) + "}";
+    }
+
+    private String logout() {
+        String token = param("token");
+        for (int i = 0; i < sessionCount; i++) {
+            if (token.equals(sessionTokens[i])) {
+                sessionTokens[i] = null;
+                sessionUsers[i] = null;
+            }
+        }
+        return "{\"ok\":true}";
+    }
+
+    /** Returns the logged-in user for this request's token, or throws if not logged in. */
+    private User currentUser() throws InvalidInputException {
+        String token = param("token");
+        for (int i = 0; i < sessionCount; i++) {
+            if (token.length() > 0 && token.equals(sessionTokens[i])) {
+                return sessionUsers[i];
+            }
+        }
+        throw new InvalidInputException("Please log in again.");
+    }
+
+    /** Everything the page needs to draw itself. Owner-only data is only sent to the Owner. */
+    private String state(User user) {
+        boolean owner = user.canManagePricing();
+        String json = "{\"user\":{\"name\":" + quote(user.getUsername()) + ",\"role\":" + quote(user.getRole())
+                + ",\"owner\":" + owner + "}";
+        json = json + ",\"menu\":" + stringArray(User.getAllMenuItems()) + ",\"allowed\":" + user.getMenuOptions().length;
+        json = json + ",\"languages\":" + stringArray(NegotiationAssistant.LANGUAGES);
+
+        json = json + ",\"products\":[";
+        for (int i = 0; i < store.getProductCount(); i++) {
+            Product p = store.getProducts()[i];
+            json = json + (i > 0 ? "," : "") + "{\"id\":" + quote(p.getId()) + ",\"name\":" + quote(p.getName())
+                    + ",\"price\":" + quote(String.format("%.2f", p.getSellingPrice())) + ",\"stock\":" + p.getStock();
+            if (owner) {
+                String cost = "-";
+                String margin = "-";
+                try {
+                    if (analyzer.hasPurchases(p.getId())) {
+                        cost = String.format("%.2f", analyzer.getLatestCost(p.getId()));
+                        margin = String.format("%.1f%%", analyzer.getMarginPercent(p));
+                    }
+                } catch (InvalidInputException e) {
+                    margin = "-";
+                }
+                json = json + ",\"cost\":" + quote(cost) + ",\"margin\":" + quote(margin)
+                        + ",\"status\":" + quote(analyzer.getStatus(p));
+            }
+            json = json + "}";
+        }
+        json = json + "]";
+
+        json = json + ",\"suppliers\":[";
+        for (int i = 0; i < store.getSupplierCount(); i++) {
+            Supplier s = store.getSuppliers()[i];
+            json = json + (i > 0 ? "," : "") + "{\"id\":" + quote(s.getId()) + ",\"name\":" + quote(s.getName()) + "}";
+        }
+        json = json + "]";
+
+        if (owner) {
+            json = json + ",\"settings\":{\"target\":" + quote("" + store.getTargetMarginPercent())
+                    + ",\"threshold\":" + quote("" + store.getAlertThresholdPercent()) + "}";
+            json = json + ",\"alerts\":" + alertsJson();
+        }
+        return json + "}";
+    }
+
+    private String alertsJson() {
+        CostAlert[] alerts = analyzer.getAllAlerts();
+        String json = "[";
+        for (int i = 0; i < alerts.length; i++) {
+            CostAlert a = alerts[i];
+            String margin;
+            try {
+                margin = String.format("%.1f%%", analyzer.getMarginPercent(a.getProduct()));
+            } catch (InvalidInputException e) {
+                margin = "-";
+            }
+            String cheapest = "-";
+            PurchaseRecord best = analyzer.getCheapestLatestPrice(a.getProduct().getId());
+            if (best != null) {
+                Supplier s = store.findSupplier(best.getSupplierId());
+                cheapest = String.format("RM%.2f from %s", best.getUnitCost(), (s == null) ? best.getSupplierId() : s.getName());
+            }
+            json = json + (i > 0 ? "," : "") + "{\"product\":" + quote(a.getProduct().getName())
+                    + ",\"before\":" + quote(String.format("RM%.2f", a.getPreviousAverageCost()))
+                    + ",\"latest\":" + quote(String.format("RM%.2f", a.getLatestCost()))
+                    + ",\"rise\":" + quote(String.format("+%.1f%%", a.getIncreasePercent()))
+                    + ",\"margin\":" + quote(margin) + ",\"cheapest\":" + quote(cheapest) + "}";
+        }
+        return json + "]";
+    }
+
+    private String purchase(User user) throws Exception {
+        store.checkMenuAccess(user, 1);
+        String productId = param("product");
+        store.recordPurchase(productId, param("supplier"), readInt("quantity", "Quantity"), readDouble("cost", "Unit cost"));
+        Product product = store.getProduct(productId);
+        CostAlert alert = analyzer.checkForAlert(product);
+        if (alert != null) {
+            return ok(String.format("Saved. PRICE-HIKE ALERT: %s cost is up %.1f%% (RM%.2f -> RM%.2f).", product.getName(),
+                    alert.getIncreasePercent(), alert.getPreviousAverageCost(), alert.getLatestCost()), true);
+        }
+        return ok("Saved. " + product.getName() + " stock is now " + product.getStock() + ".", false);
+    }
+
+    private String sale(User user) throws Exception {
+        store.checkMenuAccess(user, 2);
+        SaleRecord sale = store.recordSale(param("product"), readInt("quantity", "Quantity"));
+        Product product = store.getProduct(param("product"));
+        return ok(String.format("Saved: %d x RM%.2f = RM%.2f. %s stock left: %d.", sale.getQuantity(), sale.getUnitPrice(),
+                sale.getTotal(), product.getName(), product.getStock()), false);
+    }
+
+    private String simulate(User user) throws Exception {
+        store.checkMenuAccess(user, 10);
+        Product p = store.getProduct(param("product"));
+        if (!analyzer.hasPurchases(p.getId())) {
+            throw new InvalidInputException(p.getName() + " has no purchase yet, so its cost is unknown.");
+        }
+        double cost = analyzer.getLatestCost(p.getId());
+        double target = readDouble("target", "Target margin");
+        double price = analyzer.suggestPrice(cost, target);
+        return ok(String.format("Cost RM%.2f, now RM%.2f (margin %.1f%%). For %.1f%% margin, sell at RM%.2f (RM%+.2f).",
+                cost, p.getSellingPrice(), analyzer.getMarginPercent(p), target, price, price - p.getSellingPrice()), false);
+    }
+
+    /** The AI feature. If the AI is unavailable, the fallback is a normal reply, not an error. */
+    private String askAI(User user) throws Exception {
+        store.checkMenuAccess(user, 11);
+        CostAlert[] alerts = analyzer.getAllAlerts();
+        int index = readInt("alert", "Alert");
+        if (index < 0 || index >= alerts.length) {
+            throw new InvalidInputException("Please choose one of the alerts.");
+        }
+        try {
+            String[] reply = assistant.explain(alerts[index], readInt("language", "Language"), user);
+            return "{\"ok\":true,\"explain\":" + quote(reply[0]) + ",\"message\":" + quote(reply[1]) + "}";
+        } catch (AIServiceException e) {
+            return "{\"ok\":false,\"fallback\":" + quote("AI is not available right now: " + e.getMessage()
+                    + " Alerts, reports and pricing simulation still work without AI.") + "}";
+        }
+    }
+
+    // ---------- reading the request ----------
+
+    /** Reads name=value pairs from the URL query and the form body into the two param arrays. */
+    private void readParams(HttpExchange exchange) throws IOException {
+        String query = exchange.getRequestURI().getRawQuery();
+        String body = readAll(exchange.getRequestBody());
+        String all = "";
+        if (query != null) {
+            all = query;
+        }
+        if (body.length() > 0) {
+            all = (all.length() > 0) ? all + "&" + body : body;
+        }
+        String[] pairs = (all.length() == 0) ? new String[0] : all.split("&");
+        paramNames = new String[pairs.length];
+        paramValues = new String[pairs.length];
+        for (int i = 0; i < pairs.length; i++) {
+            int equalsAt = pairs[i].indexOf("=");
+            String name = (equalsAt < 0) ? pairs[i] : pairs[i].substring(0, equalsAt);
+            String value = (equalsAt < 0) ? "" : pairs[i].substring(equalsAt + 1);
+            paramNames[i] = URLDecoder.decode(name, "UTF-8");
+            paramValues[i] = URLDecoder.decode(value, "UTF-8");
+        }
+    }
+
+    /** Returns the value of a request parameter, or "" if it was not sent. */
+    private String param(String name) {
+        for (int i = 0; i < paramNames.length; i++) {
+            if (paramNames[i].equals(name)) {
+                return paramValues[i];
+            }
+        }
+        return "";
+    }
+
+    private int readInt(String name, String label) throws InvalidInputException {
+        try {
+            return Integer.parseInt(param(name).trim());
+        } catch (NumberFormatException e) {
+            throw new InvalidInputException(label + " must be a whole number, e.g. 5.");
+        }
+    }
+
+    private double readDouble(String name, String label) throws InvalidInputException {
+        try {
+            double value = Double.parseDouble(param(name).trim());
+            if (Double.isNaN(value) || Double.isInfinite(value)) {
+                throw new NumberFormatException();
+            }
+            return value;
+        } catch (NumberFormatException e) {
+            throw new InvalidInputException(label + " must be a number, e.g. 12.50.");
+        }
+    }
+
+    private static String readAll(InputStream stream) {
+        Scanner reader = new Scanner(stream, "UTF-8");
+        String text = "";
+        while (reader.hasNextLine()) {
+            text = text + reader.nextLine();
+        }
+        reader.close();
+        return text;
+    }
+
+    // ---------- writing the reply ----------
+
+    private static String quote(String text) {
+        return "\"" + AIHelper.escapeJson(text) + "\"";
+    }
+
+    private static String stringArray(String[] items) {
+        String json = "[";
+        for (int i = 0; i < items.length; i++) {
+            json = json + (i > 0 ? "," : "") + quote(items[i]);
+        }
+        return json + "]";
+    }
+
+    private static String ok(String message, boolean warning) {
+        return "{\"ok\":true,\"warning\":" + warning + ",\"message\":" + quote(message) + "}";
+    }
+
+    /** Sends a caught exception as {"error": "ExceptionName", "message": "..."}. */
+    private void sendError(HttpExchange exchange, int status, Exception e) throws IOException {
+        String message = (e.getMessage() == null) ? "Something went wrong." : e.getMessage();
+        sendJson(exchange, status, "{\"error\":" + quote(e.getClass().getSimpleName()) + ",\"message\":" + quote(message) + "}");
+    }
+
+    private void sendJson(HttpExchange exchange, int status, String json) throws IOException {
+        send(exchange, status, "application/json; charset=utf-8", json.getBytes("UTF-8"));
+    }
+
+    /** Sends a file from the web folder. "/" means index.html. Paths with ".." are refused. */
+    private void sendFile(HttpExchange exchange, String path) throws IOException {
+        if (path.equals("/")) {
+            path = "/index.html";
+        }
+        File file = new File(WEB_FOLDER, path.substring(1));
+        if (path.indexOf("..") >= 0 || !file.isFile()) {
+            send(exchange, 404, "text/plain; charset=utf-8", "Not found".getBytes("UTF-8"));
+            return;
+        }
+        String type = "text/plain; charset=utf-8";
+        if (path.endsWith(".html")) {
+            type = "text/html; charset=utf-8";
+        } else if (path.endsWith(".css")) {
+            type = "text/css; charset=utf-8";
+        } else if (path.endsWith(".js")) {
+            type = "application/javascript; charset=utf-8";
+        } else if (path.endsWith(".svg")) {
+            type = "image/svg+xml";
+        } else if (path.endsWith(".png")) {
+            type = "image/png";
+        }
+        byte[] bytes = new byte[(int) file.length()];
+        FileInputStream in = new FileInputStream(file);
+        int read = 0;
+        while (read < bytes.length) {
+            int n = in.read(bytes, read, bytes.length - read);
+            if (n < 0) {
+                break;
+            }
+            read = read + n;
+        }
+        in.close();
+        send(exchange, 200, type, bytes);
+    }
+
+    private void send(HttpExchange exchange, int status, String type, byte[] bytes) throws IOException {
+        exchange.getResponseHeaders().set("Content-Type", type);
+        exchange.getResponseHeaders().set("Cache-Control", "no-store");
+        exchange.sendResponseHeaders(status, bytes.length);
+        OutputStream out = exchange.getResponseBody();
+        out.write(bytes);
+        out.close();
+    }
+}
