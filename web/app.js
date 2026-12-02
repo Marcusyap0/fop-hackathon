@@ -61,6 +61,14 @@ $("loginForm").addEventListener("submit", async (event) => {
   }
 });
 
+// Demo shortcut: fills the demo account in the form and logs in (the server still checks it).
+document.querySelectorAll(".quick button").forEach((b) => b.addEventListener("click", () => {
+  const form = $("loginForm");
+  form.username.value = b.dataset.user;
+  form.password.value = b.dataset.pass;
+  form.requestSubmit();
+}));
+
 $("logout").addEventListener("click", async () => {
   try { await api("logout"); } catch (e) { /* already logged out */ }
   showLogin();
