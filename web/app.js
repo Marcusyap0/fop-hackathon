@@ -1,13 +1,50 @@
 // PriceHikeAlert web page.
 // This file only shows data from the Java back end and sends the user's input to it.
-// It does no calculations and checks no rules: Java does all of that and replies
+// It does no business calculations and checks no rules: Java does all of that and replies
 // with ready-to-show text, or with the name and message of the exception it caught.
+// (The cost trend line is only drawn here from the cost values Java sends.)
 
 let token = sessionStorage.getItem("token") || "";
 let data = null;      // the last /api/state reply
-let current = 3;      // menu item being shown (3 = View stock)
+let view = "home";    // home | stock | more | item-<menu number>
 
 const $ = (id) => document.getElementById(id);
+
+// ---------- icons (inline SVG, Lucide-style outlines) ----------
+const ICONS = {
+  home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+  box: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  up: '<path d="M7 17 17 7M8 7h9v9"/>',
+  sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  right: '<path d="m9 18 6-6-6-6"/>',
+  left: '<path d="m15 18-6-6 6-6"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  close: '<path d="M18 6 6 18M6 6l12 12"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  addbox: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/>',
+  truck: '<path d="M10 17h4V5H2v12h3M20 17h2v-3.3a4 4 0 0 0-1.2-2.9L19 9h-5v8h1"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+  tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><path d="M7 7h.01"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/>',
+  calc: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14v4M8 18h.01M12 18h.01"/>',
+  reset: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+};
+function icon(name) {
+  return `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+}
+
+// Icon for each owner menu item number in User.ALL_MENU_ITEMS.
+const ITEM_ICONS = { 4: "addbox", 5: "truck", 6: "tag", 7: "sliders", 8: "bell", 9: "file", 10: "calc", 11: "sparkles" };
+
+// Short button labels for NegotiationAssistant.LANGUAGES (same order).
+const SHORT_LANG = ["Malay", "English", "Manglish"];
+
+// Shows "20.0" as "20" (display only).
+const pct = (v) => String(v).replace(/\.0$/, "");
 
 // Makes text safe to put inside HTML (names typed by visitors could contain "<").
 function esc(text) {
@@ -17,7 +54,12 @@ function esc(text) {
 // Sends one request to the Java server. Throws {error, message} when Java caught an exception.
 async function api(action, params = {}) {
   const body = new URLSearchParams({ ...params, token });
-  const res = await fetch("/api/" + action, { method: "POST", body });
+  let res;
+  try {
+    res = await fetch("/api/" + action, { method: "POST", body });
+  } catch (e) {
+    throw { error: "Network", message: "Cannot reach the server. Check your connection and try again." };
+  }
   const json = await res.json();
   if (json.error) {
     if (json.message === "Please log in again.") showLogin();
@@ -31,11 +73,11 @@ function toast(kind, text, title) {
   t.className = "toast " + kind;
   t.innerHTML = (title ? "<b>" + esc(title) + "</b>" : "") + esc(text);
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.add("hidden"), kind === "error" ? 7000 : 5000);
+  toast.timer = setTimeout(() => t.classList.add("hidden"), kind === "ok" ? 4000 : 7000);
 }
 
 function showError(e) {
-  toast("error", e.message || "Cannot reach the server.", e.error || "Error");
+  toast("error", e.message || "Something went wrong.", e.error || "Error");
 }
 
 // ---------- login ----------
@@ -43,6 +85,7 @@ function showError(e) {
 function showLogin() {
   token = "";
   sessionStorage.removeItem("token");
+  closeSheet();
   $("app").classList.add("hidden");
   $("login").classList.remove("hidden");
 }
@@ -54,154 +97,287 @@ $("loginForm").addEventListener("submit", async (event) => {
     const reply = await api("login", { username: form.get("username"), password: form.get("password") });
     token = reply.token;
     sessionStorage.setItem("token", token);
-    current = 3;
+    view = "home";
+    history.replaceState(null, "", "#home");
     await loadState();
   } catch (e) {
     showError(e);
   }
 });
 
-// Demo shortcut: fills the demo account in the form and logs in (the server still checks it).
-document.querySelectorAll(".quick button").forEach((b) => b.addEventListener("click", () => {
+// Demo shortcut: fills the demo account in and logs in (the server still checks the password).
+document.querySelectorAll(".quick-btn").forEach((b) => b.addEventListener("click", () => {
   const form = $("loginForm");
   form.username.value = b.dataset.user;
   form.password.value = b.dataset.pass;
   form.requestSubmit();
 }));
 
+$("logout").innerHTML = icon("logout");
 $("logout").addEventListener("click", async () => {
   try { await api("logout"); } catch (e) { /* already logged out */ }
   showLogin();
 });
 
-// ---------- main screen ----------
+// ---------- app shell ----------
 
 async function loadState() {
   data = await api("state");
   $("login").classList.add("hidden");
   $("app").classList.remove("hidden");
-  $("who").textContent = data.user.name + " (" + data.user.role + ")";
-  drawMenu();
-  drawPage();
+  $("who").innerHTML = `<b>${esc(data.user.name)}</b>&nbsp;· ${data.user.owner ? "Owner" : "Staff"}`;
+  render();
 }
 
-// Menu from the server: the first `allowed` items are open, the rest are shown locked.
-function drawMenu() {
-  $("menu").innerHTML = data.menu.map((item, i) => {
-    const n = i + 1;
-    const locked = n > data.allowed;
-    return `<button data-item="${n}" class="${n === current ? "active" : ""} ${locked ? "locked" : ""}">`
-      + `${esc(item)}${locked ? " (Owner)" : ""}</button>`;
-  }).join("");
-  $("menu").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => openItem(Number(b.dataset.item))));
+async function refresh() {
+  data = await api("state");
+  render();
+}
+
+const TABS = [
+  { id: "home", label: "Home", icon: "home" },
+  { id: "stock", label: "Stock", icon: "box" },
+  { id: "record", label: "Record", icon: "plus" },
+  { id: "more", label: "More", icon: "grid" },
+];
+
+function drawTabs() {
+  const active = view.startsWith("item-") ? "more" : view;
+  $("tabs").innerHTML = TABS.map((t) => t.id === "record"
+    ? `<button class="tab tab-record" data-tab="record" type="button"><span class="plus">${icon("plus")}</span>${t.label}</button>`
+    : `<button class="tab ${t.id === active ? "active" : ""}" data-tab="${t.id}" type="button" ${t.id === active ? 'aria-current="page"' : ""}>${icon(t.icon)}${t.label}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.tab === "record") openRecord("purchase");
+    else go(b.dataset.tab);
+  }));
+}
+
+// Changes page and records it in the address bar so the phone's back button works.
+function go(next) {
+  if (next === view) return render();
+  view = next;
+  history.pushState(null, "", "#" + next);
+  render();
+  window.scrollTo(0, 0);
+}
+
+window.addEventListener("popstate", () => {
+  view = location.hash.slice(1) || "home";
+  if (data) render();
+});
+
+function render() {
+  if (view.startsWith("item-") && !data.user.owner) view = "more";
+  drawTabs();
+  if (view === "home") return data.user.owner ? drawOwnerHome() : drawStaffHome();
+  if (view === "stock") return drawStock();
+  if (view === "more") return drawMore();
+  const n = Number(view.slice(5));
+  if (ITEM_PAGES[n]) return ITEM_PAGES[n]();
+  view = "home";
+  render();
 }
 
 // The server decides whether this user may open the item (PermissionDeniedException if not).
 async function openItem(n) {
   try {
     await api("check", { item: n });
-    current = n;
-    data = await api("state");
-    drawMenu();
-    drawPage();
-    window.scrollTo(0, 0);
+    if (n === 1 || n === 2) return openRecord(n === 1 ? "purchase" : "sale");
+    if (n === 3) return go("stock");
+    if (n === 11) {
+      go("home");
+      const first = document.querySelector(".alert-card");
+      if (first) first.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    go("item-" + n);
   } catch (e) {
     showError(e);
   }
 }
 
-function productOptions() {
-  return data.products.map((p) => `<option value="${esc(p.id)}">${esc(p.id)} - ${esc(p.name)}</option>`).join("");
+// ---------- home ----------
+
+function stat(value, label, cls, target) {
+  return `<button class="stat ${cls}" type="button" data-go="${target}"><b>${esc(value)}</b><span>${esc(label)}</span></button>`;
 }
 
-function supplierOptions() {
-  return data.suppliers.map((s) => `<option value="${esc(s.id)}">${esc(s.id)} - ${esc(s.name)}</option>`).join("");
+function bindStats() {
+  document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
+    const target = b.dataset.go;
+    if (target.startsWith("item-")) openItem(Number(target.slice(5)));
+    else go(target);
+  }));
 }
 
-function title(main, sub) {
-  return `<h2>${esc(main)}</h2><p class="sub">${esc(sub)}</p>`;
+function drawOwnerHome() {
+  const d = data.dashboard;
+  const products = d.alerts === 1 ? "1 product" : d.alerts + " products";
+  $("page").innerHTML = `
+    <section class="hero mesh">
+      <p class="eyebrow">Extra paid because of price hikes</p>
+      <p class="big">${esc(d.extraCost)}</p>
+      <p class="hero-sub">On the latest delivery of ${products}, compared with the deliveries before it.</p>
+    </section>
+    <div class="stats">
+      ${stat(d.alerts, "Price hikes", d.alerts > 0 ? "hot" : "", "item-8")}
+      ${stat(d.belowTarget, "Below " + pct(data.settings.target) + "% target", d.belowTarget > 0 ? "hot" : "", "stock")}
+      ${stat(d.lowStock, "Low stock", d.lowStock > 0 ? "bad" : "", "stock")}
+    </div>
+    <h3 class="section">Needs attention <small>${data.alerts.length} alert${data.alerts.length === 1 ? "" : "s"}</small></h3>
+    ${alertCards()}`;
+  bindStats();
+  bindAlertCards();
 }
 
-// A form whose fields are sent to one API action; the reply message is shown as a toast.
-function formPage(heading, sub, fields, buttonText, action) {
-  $("page").innerHTML = title(heading, sub) + `<form class="card" id="f">${fields}`
-    + `<button class="primary" type="submit">${esc(buttonText)}</button></form><p class="result" id="result"></p>`;
-  $("f").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const button = event.target.querySelector("button");
-    button.disabled = true;
-    try {
-      const reply = await api(action, Object.fromEntries(new FormData(event.target)));
-      toast(reply.warning ? "warn" : "ok", reply.message);
-      $("result").textContent = reply.message;
-      data = await api("state");
-    } catch (e) {
-      showError(e);
-    }
-    button.disabled = false;
+function drawStaffHome() {
+  const d = data.dashboard;
+  const low = data.products.filter((p) => p.low);
+  $("page").innerHTML = `
+    <section class="hero mesh">
+      <p class="eyebrow">Stock in the shop</p>
+      <p class="big">${d.totalStock} <span style="font-size:24px">units</span></p>
+      <p class="hero-sub">Across ${d.products} products. Record every delivery and sale so the owner's numbers stay right.</p>
+    </section>
+    <div class="actions" style="margin-top:16px">
+      <button class="primary" type="button" id="recBuy">${icon("plus")} Record a purchase</button>
+      <button class="ghost" type="button" id="recSell">Record a sale</button>
+    </div>
+    <h3 class="section">Running low <small>${d.lowLevel} or fewer left</small></h3>
+    ${low.length === 0 ? `<div class="card empty"><b>Nothing is running low</b>Every product has more than ${d.lowLevel} units.</div>`
+      : `<ul class="list">${low.map(productRow).join("")}</ul>`}`;
+  $("recBuy").addEventListener("click", () => openRecord("purchase"));
+  $("recSell").addEventListener("click", () => openRecord("sale"));
+}
+
+// ---------- alert cards with inline AI ----------
+
+function sparkline(values, label, id) {
+  if (values.length < 2) return "";
+  const w = 300, h = 64, pad = 6;
+  const min = Math.min(...values), max = Math.max(...values);
+  const span = max - min || 1;
+  const pts = values.map((v, i) => [pad + i * (w - 2 * pad) / (values.length - 1), h - pad - (v - min) / span * (h - 2 * pad)]);
+  const line = pts.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">
+      <defs><linearGradient id="g-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0542d" stop-opacity=".25"/><stop offset="1" stop-color="#f0542d" stop-opacity="0"/></linearGradient></defs>
+      <polygon points="${pad},${h} ${line} ${w - pad},${h}" fill="url(#g-${id})"/>
+      <polyline points="${line}" fill="none" stroke="#f0542d" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    </svg>`;
+}
+
+function alertCards() {
+  if (data.alerts.length === 0) {
+    return `<div class="card empty"><b>No price hikes right now</b>Every latest delivery is within ${esc(pct(data.settings.threshold))}% of the ones before it.</div>`;
+  }
+  const languages = data.languages.map((l, i) => `<button type="button" role="radio" aria-checked="${i === 2}" data-lang="${i}">${esc(SHORT_LANG[i] || l)}</button>`).join("");
+  return `<div class="cards">` + data.alerts.map((a) => `
+    <article class="card alert-card" data-id="${esc(a.id)}">
+      <header>
+        <div><h4>${esc(a.product)}</h4><p class="muted">Latest delivery from ${esc(a.supplier)}</p></div>
+        <span class="badge up">${icon("up")}${esc(a.rise)}</span>
+      </header>
+      ${sparkline(a.trend, "Cost of the last " + a.trend.length + " deliveries: RM" + a.trend.map((v) => v.toFixed(2)).join(", RM"), a.id)}
+      <div class="spark-labels"><span>Last ${a.trend.length} deliveries</span><span>Latest ${esc(a.latest)}</span></div>
+      <dl class="facts">
+        <div><dt>Cost</dt><dd>${esc(a.before)} &rarr; ${esc(a.latest)}</dd></div>
+        <div><dt>Extra paid</dt><dd class="hot">${esc(a.extra)}</dd></div>
+        <div><dt>Margin now</dt><dd>${esc(a.margin)}</dd></div>
+        <div><dt>Cheapest latest</dt><dd>${esc(a.cheapest)}</dd></div>
+      </dl>
+      <p class="ai-label">Message language</p>
+      <div class="seg" role="radiogroup" aria-label="Message language">${languages}</div>
+      <button class="primary wide ai-go" type="button">${icon("sparkles")} Draft a message to the supplier</button>
+      <div class="ai-out hidden"></div>
+    </article>`).join("") + `</div>`;
+}
+
+function bindAlertCards() {
+  document.querySelectorAll(".alert-card").forEach((card) => {
+    card.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
+      card.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
+    }));
+    card.querySelector(".ai-go").addEventListener("click", () => askAI(card));
   });
 }
 
-function drawPage() {
-  const pages = {
-    1: () => formPage("Record a purchase", "A delivery from a supplier. Stock goes up and the cost is checked for a price hike.",
-      `<label>Product <select name="product">${productOptions()}</select></label>
-       <label>Supplier <select name="supplier">${supplierOptions()}</select></label>
-       <label>Quantity <input name="quantity" inputmode="numeric" placeholder="e.g. 10"></label>
-       <label>Unit cost (RM) <input name="cost" inputmode="decimal" placeholder="e.g. 12.50"></label>`,
-      "Save purchase", "purchase"),
-    2: () => formPage("Record a sale", "Uses the current selling price. You cannot sell more than you have.",
-      `<label>Product <select name="product">${productOptions()}</select></label>
-       <label>Quantity <input name="quantity" inputmode="numeric" placeholder="e.g. 3"></label>`,
-      "Save sale", "sale"),
-    3: drawStock,
-    4: () => formPage("Add a product", "New products start with 0 stock. Record a purchase to add stock.",
-      `<label>Product ID <input name="id" placeholder="e.g. P007"></label>
-       <label>Product name <input name="name"></label>
-       <label>Selling price (RM) <input name="price" inputmode="decimal"></label>`,
-      "Add product", "product"),
-    5: () => formPage("Add a supplier", "Suppliers appear in the purchase form and the price comparison.",
-      `<label>Supplier ID <input name="id" placeholder="e.g. S004"></label>
-       <label>Supplier name <input name="name"></label>
-       <label>Contact <input name="contact" placeholder="phone or email"></label>`,
-      "Add supplier", "supplier"),
-    6: () => formPage("Change selling price", "Only the Owner can change prices. Check the stock page for cost and margin.",
-      `<label>Product <select name="product">${productOptions()}</select></label>
-       <label>New selling price (RM) <input name="price" inputmode="decimal"></label>`,
-      "Save price", "price"),
-    7: () => formPage("Target margin and alert threshold",
-      "Products below the target margin are flagged. A cost rise above the threshold creates an alert.",
-      `<label>Target margin (%) <input name="target" inputmode="decimal" value="${esc(data.settings.target)}"></label>
-       <label>Alert threshold (%) <input name="threshold" inputmode="decimal" value="${esc(data.settings.threshold)}"></label>`,
-      "Save settings", "settings"),
-    8: drawAlerts,
-    9: drawReport,
-    10: () => formPage("Pricing simulation", "Try a target margin and see the price you would need. Nothing is changed.",
-      `<label>Product <select name="product">${productOptions()}</select></label>
-       <label>Target margin to test (%) <input name="target" inputmode="decimal" value="${esc(data.settings.target)}"></label>`,
-      "Calculate", "simulate"),
-    11: drawAI,
-  };
-  pages[current]();
+async function askAI(card) {
+  const button = card.querySelector(".ai-go");
+  const out = card.querySelector(".ai-out");
+  const language = card.querySelector('.seg [aria-checked="true"]').dataset.lang;
+  button.disabled = true;
+  button.innerHTML = `<span class="thinking"><i></i><i></i><i></i></span> Asking the AI`;
+  try {
+    const reply = await api("ai", { product: card.dataset.id, language });
+    out.classList.remove("hidden");
+    if (reply.ok) {
+      out.innerHTML = `<p class="ai-label">What happened</p><p class="explain">${esc(reply.explain)}</p>
+        <div class="bubble-head"><p class="ai-label">Message for the supplier</p>
+        <button class="icon-btn copy" type="button" aria-label="Copy message">${icon("copy")}</button></div>
+        <div class="bubble">${esc(reply.message)}</div>`;
+      out.querySelector(".copy").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(reply.message);
+          toast("ok", "Copied. Paste it into WhatsApp.");
+        } catch (e) {
+          toast("warn", "Copy is blocked here. Select the text and copy it by hand.");
+        }
+      });
+      toast("ok", "Done. This reply was saved to ai_log.txt.");
+    } else {
+      out.innerHTML = `<div class="ai-fallback"><b>AI is resting right now</b>${esc(reply.fallback)}</div>`;
+    }
+  } catch (e) {
+    showError(e);
+  }
+  button.disabled = false;
+  button.innerHTML = `${icon("sparkles")} Draft again`;
+}
+
+// ---------- stock ----------
+
+function productRow(p) {
+  const owner = data.user.owner;
+  const stock = `<span class="pill ${p.low ? "low" : ""}">${p.stock} left</span>`;
+  let side = stock;
+  let sub = `${esc(p.id)} · Sells at RM${esc(p.price)}`;
+  if (owner) {
+    const cls = p.status === "OK" ? "ok" : p.status === "No purchase yet" ? "" : "warn";
+    side = stock + `<span class="pill ${cls}">${esc(p.status)}</span>`;
+    sub += p.cost === "-" ? "" : ` · Cost RM${esc(p.cost)} · Margin ${esc(p.margin)}`;
+  }
+  return `<li class="row"><div class="row-main"><b>${esc(p.name)}</b><span>${sub}</span></div><div class="row-side">${side}</div></li>`;
 }
 
 function drawStock() {
+  $("page").innerHTML = `<h2 class="page-title">Stock</h2>
+    <p class="page-sub">${data.products.length} products. Red means ${data.dashboard.lowLevel} or fewer left.${data.user.owner ? " Margin uses the latest delivery cost." : ""}</p>
+    <ul class="list">${data.products.map(productRow).join("")}</ul>`;
+}
+
+// ---------- more ----------
+
+function drawMore() {
   const owner = data.user.owner;
-  const head = owner ? "<th>ID</th><th>Product</th><th>Price (RM)</th><th>Stock</th><th>Latest cost</th><th>Margin</th><th>Status</th>"
-    : "<th>ID</th><th>Product</th><th>Price (RM)</th><th>Stock</th>";
-  const rows = data.products.map((p) => "<tr>" + `<td>${esc(p.id)}</td><td>${esc(p.name)}</td><td>${esc(p.price)}</td><td>${p.stock}</td>`
-    + (owner ? `<td>${esc(p.cost)}</td><td>${esc(p.margin)}</td><td class="${p.status === "OK" ? "" : "warn"}">${esc(p.status)}</td>` : "")
-    + "</tr>").join("");
-  $("page").innerHTML = title("Stock", "Every product, its selling price and how many are left.")
-    + `<div class="table-wrap"><table><tr>${head}</tr>${rows}</table></div>`
-    + (owner ? `<div class="row-actions"><button class="danger" id="reset">Reset demo data</button></div>` : "");
+  const row = (n) => {
+    const locked = n > data.allowed;
+    return `<li><button class="row ${locked ? "locked" : ""}" type="button" data-item="${n}">
+      <span class="row-icon">${icon(locked ? "lock" : ITEM_ICONS[n])}</span>
+      <span class="row-main"><b>${esc(data.menu[n - 1])}</b>${locked ? "<span>Owner only</span>" : ""}</span>
+      <span class="chev">${icon("right")}</span></button></li>`;
+  };
+  $("page").innerHTML = `<h2 class="page-title">More</h2>
+    <p class="page-sub">${owner ? "Shop settings, reports and tools." : "These are for the owner. Staff can see them but not open them."}</p>
+    <p class="group-title">Products and prices</p><ul class="list">${[4, 5, 6, 7].map(row).join("")}</ul>
+    <p class="group-title">Insights</p><ul class="list">${[8, 9, 10, 11].map(row).join("")}</ul>
+    ${owner ? `<p class="group-title">Demo</p><ul class="list"><li><button class="row" type="button" id="reset">
+      <span class="row-icon">${icon("reset")}</span><span class="row-main"><b>Reset demo data</b><span>Puts the shop back to how it started</span></span></button></li></ul>` : ""}`;
+  document.querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", () => openItem(Number(b.dataset.item))));
   if (owner) {
     $("reset").addEventListener("click", async () => {
       try {
-        const reply = await api("reset");
-        toast("ok", reply.message);
-        data = await api("state");
-        drawPage();
+        toast("ok", (await api("reset")).message);
+        await refresh();
       } catch (e) {
         showError(e);
       }
@@ -209,21 +385,73 @@ function drawStock() {
   }
 }
 
-function drawAlerts() {
-  const rows = data.alerts.map((a) => `<tr><td>${esc(a.product)}</td><td>${esc(a.before)}</td><td>${esc(a.latest)}</td>`
-    + `<td class="warn">${esc(a.rise)}</td><td>${esc(a.margin)}</td><td>${esc(a.cheapest)}</td></tr>`).join("");
-  $("page").innerHTML = title("Price-hike alerts",
-    "Latest cost more than " + data.settings.threshold + "% above the average of the 3 purchases before it.")
-    + (data.alerts.length === 0 ? "<p>No price hikes right now.</p>"
-      : `<div class="table-wrap"><table><tr><th>Product</th><th>Earlier avg</th><th>Latest</th><th>Rise</th><th>Margin now</th><th>Cheapest latest price</th></tr>${rows}</table></div>`
-        + `<div class="row-actions"><button class="primary" id="toAI">Ask AI about an alert</button></div>`);
-  if (data.alerts.length > 0) $("toAI").addEventListener("click", () => openItem(11));
+// ---------- owner sub pages ----------
+
+function subPage(heading, sub, body) {
+  $("page").innerHTML = `<button class="back" type="button" id="back">${icon("left")} More</button>
+    <h2 class="page-title">${esc(heading)}</h2><p class="page-sub">${esc(sub)}</p>${body}`;
+  $("back").addEventListener("click", () => go("more"));
 }
 
+function productOptions() {
+  return data.products.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.id)})</option>`).join("");
+}
+
+function supplierOptions() {
+  return data.suppliers.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
+}
+
+// A form whose fields are sent to one API action; Java's reply is shown under it.
+function formPage(heading, sub, fields, buttonText, action) {
+  subPage(heading, sub, `<form class="card" id="f">${fields}<button class="primary wide" type="submit">${esc(buttonText)}</button>
+    <div class="result hidden" id="result" role="status"></div></form>`);
+  $("f").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = event.target.querySelector("button[type=submit]");
+    button.disabled = true;
+    try {
+      const reply = await api(action, Object.fromEntries(new FormData(event.target)));
+      $("result").className = "result" + (reply.warning ? " warn" : "");
+      $("result").textContent = reply.message;
+      data = await api("state");
+    } catch (e) {
+      $("result").className = "result hidden";
+      showError(e);
+    }
+    button.disabled = false;
+  });
+}
+
+const ITEM_PAGES = {
+  4: () => formPage("Add a product", "New products start with 0 stock. Record a purchase to add stock.",
+    `<label>Product ID <input name="id" placeholder="e.g. P007" autocomplete="off"></label>
+     <label>Product name <input name="name" autocomplete="off"></label>
+     <label>Selling price (RM) <input name="price" inputmode="decimal" autocomplete="off"></label>`, "Add product", "product"),
+  5: () => formPage("Add a supplier", "Suppliers appear in the purchase form and the price comparison.",
+    `<label>Supplier ID <input name="id" placeholder="e.g. S004" autocomplete="off"></label>
+     <label>Supplier name <input name="name" autocomplete="off"></label>
+     <label>Contact <input name="contact" placeholder="phone or email" autocomplete="off"></label>`, "Add supplier", "supplier"),
+  6: () => formPage("Change selling price", "Only the owner can change prices. The stock page shows cost and margin.",
+    `<label>Product <select name="product">${productOptions()}</select></label>
+     <label>New selling price (RM) <input name="price" inputmode="decimal" autocomplete="off"></label>`, "Save price", "price"),
+  7: () => formPage("Target margin and alert threshold",
+    "Products below the target margin are flagged. A cost rise above the threshold creates a price-hike alert.",
+    `<label>Target margin (%) <input name="target" inputmode="decimal" value="${esc(data.settings.target)}"></label>
+     <label>Alert threshold (%) <input name="threshold" inputmode="decimal" value="${esc(data.settings.threshold)}"></label>`, "Save settings", "settings"),
+  8: () => {
+    subPage("Price-hike alerts", "Latest cost more than " + pct(data.settings.threshold) + "% above the average of the 3 deliveries before it.", alertCards());
+    bindAlertCards();
+  },
+  9: drawReport,
+  10: () => formPage("Pricing simulation", "Try a target margin and see the price you would need. Nothing is changed.",
+    `<label>Product <select name="product">${productOptions()}</select></label>
+     <label>Target margin to test (%) <input name="target" inputmode="decimal" value="${esc(data.settings.target)}"></label>`, "Calculate", "simulate"),
+};
+
 async function drawReport() {
-  $("page").innerHTML = title("Profit report", "Margin = (selling price - latest cost) / selling price. \"!\" marks products below target.")
-    + `<div class="row-actions"><button class="primary" id="save">Save reports to file</button></div><pre class="report" id="rep">Loading...</pre>`
-    + `<pre class="report" id="rep2"></pre>`;
+  subPage("Profit report", "Margin = (selling price - latest cost) / selling price. \"!\" marks products below target.",
+    `<div class="actions"><button class="secondary" type="button" id="save">${icon("file")} Save reports to file</button></div>
+     <pre class="report" id="rep">Loading...</pre><pre class="report" id="rep2"></pre>`);
   $("save").addEventListener("click", async () => {
     try { toast("ok", (await api("save-reports")).message); } catch (e) { showError(e); }
   });
@@ -236,53 +464,72 @@ async function drawReport() {
   }
 }
 
-function drawAI() {
-  if (data.alerts.length === 0) {
-    $("page").innerHTML = title("Ask AI about an alert", "There are no price-hike alerts right now, so there is nothing to ask about.");
-    return;
-  }
-  const alertOptions = data.alerts.map((a, i) => `<option value="${i}">${esc(a.product)} (${esc(a.rise)})</option>`).join("");
-  const languageOptions = data.languages.map((l, i) => `<option value="${i}">${esc(l)}</option>`).join("");
-  $("page").innerHTML = title("Ask AI about an alert", "Java works out the numbers; the AI explains them and drafts a WhatsApp message to the supplier.")
-    + `<form class="card" id="f"><label>Price-hike alert <select name="alert">${alertOptions}</select></label>`
-    + `<label>Message language <select name="language">${languageOptions}</select></label>`
-    + `<button class="primary" type="submit">Ask AI</button></form>`
-    + `<div class="label">What happened</div><div class="box" id="explain"></div>`
-    + `<div class="label">Message for your supplier <button class="ghost" id="copy" type="button">Copy</button></div>`
-    + `<div class="box" id="message"></div>`;
-  $("copy").addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText($("message").textContent);
-      toast("ok", "Copied. Paste it into WhatsApp.");
-    } catch (e) {
-      toast("warn", "Copy is blocked here. Select the text and copy it by hand.");
-    }
-  });
-  $("f").addEventListener("submit", async (event) => {
+// ---------- record sheet (purchase | sale) ----------
+
+let sheetMode = "purchase";
+
+function openRecord(mode) {
+  sheetMode = mode;
+  $("sheet").classList.remove("hidden");
+  drawSheet();
+}
+
+function closeSheet() {
+  $("sheet").classList.add("hidden");
+}
+
+$("sheet").querySelector("[data-close]").addEventListener("click", closeSheet);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+
+function drawSheet(keepProduct) {
+  const buy = sheetMode === "purchase";
+  $("sheetPanel").innerHTML = `
+    <div class="sheet-head"><h2 id="sheetTitle">Record</h2>
+      <button class="icon-btn" type="button" id="sheetClose" aria-label="Close">${icon("close")}</button></div>
+    <div class="seg" role="tablist" aria-label="Record type">
+      <button type="button" role="tab" aria-selected="${buy}" data-mode="purchase">Purchase (stock in)</button>
+      <button type="button" role="tab" aria-selected="${!buy}" data-mode="sale">Sale (stock out)</button>
+    </div>
+    <form id="recordForm">
+      <label>Product <select name="product" id="recProduct">${productOptions()}</select></label>
+      <p class="sheet-info" id="recInfo"></p>
+      ${buy ? `<label>Supplier <select name="supplier">${supplierOptions()}</select></label>` : ""}
+      <label>Quantity <input name="quantity" inputmode="numeric" placeholder="${buy ? "e.g. 10" : "e.g. 3"}" autocomplete="off"></label>
+      ${buy ? `<label>Unit cost (RM) <input name="cost" inputmode="decimal" placeholder="e.g. 12.50" autocomplete="off"></label>` : ""}
+      <button class="primary wide" type="submit">${buy ? "Save purchase" : "Save sale"}</button>
+      <p class="hint">${buy ? "Java checks the new cost against the last 3 deliveries and warns you about a price hike."
+        : "Uses the current selling price. You cannot sell more than you have."}</p>
+    </form>`;
+  if (keepProduct) $("recProduct").value = keepProduct;
+  const info = () => {
+    const p = data.products.find((x) => x.id === $("recProduct").value);
+    $("recInfo").textContent = p ? `${p.stock} in stock · sells at RM${p.price}` : "";
+  };
+  info();
+  $("recProduct").addEventListener("change", info);
+  $("sheetClose").addEventListener("click", closeSheet);
+  $("sheetPanel").querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
+    sheetMode = b.dataset.mode;
+    drawSheet($("recProduct").value);
+  }));
+  $("recordForm").addEventListener("submit", async (event) => {
     event.preventDefault();
-    const button = event.target.querySelector("button");
+    const button = event.target.querySelector("button[type=submit]");
     button.disabled = true;
-    button.textContent = "Asking the AI...";
     try {
-      const reply = await api("ai", Object.fromEntries(new FormData(event.target)));
-      if (reply.ok) {
-        $("explain").textContent = reply.explain;
-        $("message").textContent = reply.message;
-        toast("ok", "Done. This reply was saved to ai_log.txt.");
-      } else {
-        $("explain").textContent = reply.fallback;
-        $("message").textContent = "";
-        toast("warn", reply.fallback, "AIServiceException caught");
-      }
+      const reply = await api(sheetMode, Object.fromEntries(new FormData(event.target)));
+      closeSheet();
+      toast(reply.warning ? "warn" : "ok", reply.message, reply.warning ? "Price-hike alert" : "Saved");
+      await refresh();
     } catch (e) {
       showError(e);
+      button.disabled = false;
     }
-    button.disabled = false;
-    button.textContent = "Ask AI";
   });
 }
 
 // ---------- start ----------
+view = location.hash.slice(1) || "home";
 if (token) {
   loadState().catch(showLogin);
 } else {

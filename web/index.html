@@ -2,41 +2,65 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d253d">
   <title>PriceHikeAlert</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%231f8a5b%22/%3E%3Cpath d=%22M8 22l6-6 4 4 7-9%22 stroke=%22white%22 stroke-width=%223%22 fill=%22none%22/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230d253d%22/%3E%3Cpath d=%22M7 22l6-6 4 4 8-10%22 stroke=%22%23f0542d%22 stroke-width=%223.2%22 fill=%22none%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Web version of the GUI. This page only shows data and sends input;
-       every rule and calculation is done by the Java back end (WebServer.java). -->
+  <!-- Login: two one-tap demo accounts, plus a normal form -->
   <main id="login" class="login hidden">
-    <h1>PriceHikeAlert</h1>
-    <p class="sub">See which products supplier price hikes are eating into.</p>
-    <form id="loginForm">
-      <label>Username <input name="username" autocomplete="username" required></label>
-      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-      <button class="primary" type="submit">Log in</button>
-    </form>
-    <p class="hint">Just trying it? Tap one:</p>
-    <div class="quick">
-      <button class="ghost" type="button" data-user="owner" data-pass="owner123">Try as Owner<small>owner / owner123</small></button>
-      <button class="ghost" type="button" data-user="staff" data-pass="staff123">Try as Staff<small>staff / staff123</small></button>
-    </div>
-    <p class="note">WIX1002 FOP Hackathon &middot; Track 5 Business &amp; Productivity &middot; SDG 8</p>
+    <section class="login-hero mesh">
+      <div class="logo"><span class="logo-mark" aria-hidden="true"></span>PriceHikeAlert</div>
+      <h1>See when supplier price hikes eat your profit.</h1>
+      <p>Java checks every delivery cost against the ones before it. AI drafts the message to your supplier.</p>
+    </section>
+    <section class="login-body">
+      <p class="eyebrow">Try the demo shop</p>
+      <div class="quick">
+        <button type="button" class="quick-btn" data-user="owner" data-pass="owner123">
+          <span class="quick-title">Owner</span>
+          <span class="quick-desc">Alerts, AI messages, prices and reports</span>
+        </button>
+        <button type="button" class="quick-btn" data-user="staff" data-pass="staff123">
+          <span class="quick-title">Staff</span>
+          <span class="quick-desc">Record purchases and sales, check stock</span>
+        </button>
+      </div>
+      <details class="manual">
+        <summary>Log in with a username</summary>
+        <form id="loginForm">
+          <label>Username <input name="username" autocomplete="username" required></label>
+          <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+          <button class="primary" type="submit">Log in</button>
+          <p class="hint">Demo accounts: owner / owner123 and staff / staff123</p>
+        </form>
+      </details>
+      <p class="note">WIX1002 FOP Hackathon &middot; Track 5 Business &amp; Productivity &middot; SDG 8</p>
+    </section>
   </main>
 
+  <!-- Main app: top bar, tab bar (bottom on phones, left on desktop), page area -->
   <div id="app" class="hidden">
     <header class="top">
-      <span class="brand">PriceHikeAlert</span>
-      <span class="who" id="who"></span>
-      <button id="logout" class="ghost">Log out</button>
+      <div class="logo"><span class="logo-mark" aria-hidden="true"></span>PriceHikeAlert</div>
+      <div class="who"><span id="who"></span><button id="logout" class="icon-btn" type="button" aria-label="Log out"></button></div>
     </header>
-    <nav id="menu"></nav>
-    <section id="page"></section>
+    <nav id="tabs" class="tabs" aria-label="Main"></nav>
+    <main id="page" class="page"></main>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
+  <!-- Record sheet: slides up for purchases and sales -->
+  <div id="sheet" class="sheet hidden">
+    <div class="sheet-backdrop" data-close></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" id="sheetPanel"></div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   <script src="app.js"></script>
 </body>
 </html>

@@ -227,7 +227,8 @@ public class WebServer implements HttpHandler {
         for (int i = 0; i < store.getProductCount(); i++) {
             Product p = store.getProducts()[i];
             json = json + (i > 0 ? "," : "") + "{\"id\":" + quote(p.getId()) + ",\"name\":" + quote(p.getName())
-                    + ",\"price\":" + quote(String.format("%.2f", p.getSellingPrice())) + ",\"stock\":" + p.getStock();
+                    + ",\"price\":" + quote(String.format("%.2f", p.getSellingPrice())) + ",\"stock\":" + p.getStock()
+                    + ",\"low\":" + analyzer.isLowStock(p);
             if (owner) {
                 String cost = "-";
                 String margin = "-";
@@ -252,6 +253,16 @@ public class WebServer implements HttpHandler {
             json = json + (i > 0 ? "," : "") + "{\"id\":" + quote(s.getId()) + ",\"name\":" + quote(s.getName()) + "}";
         }
         json = json + "]";
+
+        json = json + ",\"dashboard\":{\"products\":" + store.getProductCount()
+                + ",\"totalStock\":" + analyzer.getTotalStock() + ",\"lowStock\":" + analyzer.countLowStock()
+                + ",\"lowLevel\":" + ProfitAnalyzer.LOW_STOCK_LEVEL;
+        if (owner) {
+            json = json + ",\"extraCost\":" + quote(String.format("RM%.2f", analyzer.getTotalExtraCost()))
+                    + ",\"alerts\":" + analyzer.getAllAlerts().length
+                    + ",\"belowTarget\":" + analyzer.countBelowTarget();
+        }
+        json = json + "}";
 
         if (owner) {
             json = json + ",\"settings\":{\"target\":" + quote("" + store.getTargetMarginPercent())
@@ -278,7 +289,19 @@ public class WebServer implements HttpHandler {
                 Supplier s = store.findSupplier(best.getSupplierId());
                 cheapest = String.format("RM%.2f from %s", best.getUnitCost(), (s == null) ? best.getSupplierId() : s.getName());
             }
-            json = json + (i > 0 ? "," : "") + "{\"product\":" + quote(a.getProduct().getName())
+            PurchaseRecord latest = analyzer.getLatestPurchase(a.getProduct().getId());
+            Supplier latestSupplier = (latest == null) ? null : store.findSupplier(latest.getSupplierId());
+            double[] trend = analyzer.getRecentCosts(a.getProduct().getId(), 6);
+            String trendJson = "[";
+            for (int t = 0; t < trend.length; t++) {
+                trendJson = trendJson + (t > 0 ? "," : "") + String.format(java.util.Locale.ROOT, "%.2f", trend[t]);
+            }
+            trendJson = trendJson + "]";
+            json = json + (i > 0 ? "," : "") + "{\"id\":" + quote(a.getProduct().getId())
+                    + ",\"extra\":" + quote(String.format("RM%.2f", analyzer.getExtraCost(a)))
+                    + ",\"supplier\":" + quote(latestSupplier == null ? "-" : latestSupplier.getName())
+                    + ",\"trend\":" + trendJson
+                    + ",\"product\":" + quote(a.getProduct().getName())
                     + ",\"before\":" + quote(String.format("RM%.2f", a.getPreviousAverageCost()))
                     + ",\"latest\":" + quote(String.format("RM%.2f", a.getLatestCost()))
                     + ",\"rise\":" + quote(String.format("+%.1f%%", a.getIncreasePercent()))
@@ -325,12 +348,18 @@ public class WebServer implements HttpHandler {
     private String askAI(User user) throws Exception {
         store.checkMenuAccess(user, 11);
         CostAlert[] alerts = analyzer.getAllAlerts();
-        int index = readInt("alert", "Alert");
-        if (index < 0 || index >= alerts.length) {
-            throw new InvalidInputException("Please choose one of the alerts.");
+        // Found by product ID, not list position: visitors share one shop, so the list can change.
+        CostAlert chosen = null;
+        for (int i = 0; i < alerts.length; i++) {
+            if (alerts[i].getProduct().getId().equalsIgnoreCase(param("product"))) {
+                chosen = alerts[i];
+            }
+        }
+        if (chosen == null) {
+            throw new InvalidInputException("This product has no price-hike alert any more. Refresh the page.");
         }
         try {
-            String[] reply = assistant.explain(alerts[index], readInt("language", "Language"), user);
+            String[] reply = assistant.explain(chosen, readInt("language", "Language"), user);
             return "{\"ok\":true,\"explain\":" + quote(reply[0]) + ",\"message\":" + quote(reply[1]) + "}";
         } catch (AIServiceException e) {
             return "{\"ok\":false,\"fallback\":" + quote("AI is not available right now: " + e.getMessage()
