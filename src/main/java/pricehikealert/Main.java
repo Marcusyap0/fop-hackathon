@@ -1,30 +1,47 @@
 package pricehikealert;
 
+import java.io.IOException;
+
 /**
  * Main - starting point of PriceHikeAlert.
- * For now it runs a short demo of the data classes; the menus come in later steps.
+ * For now it loads the data files, saves them back, and loads them again
+ * to prove nothing is lost. The menus come in later steps.
  */
 public class Main {
 
     public static void main(String[] args) {
-        // Polymorphism: both objects are stored as "User", but each runs its own overridden methods.
-        User[] users = new User[2];
-        users[0] = new Owner("aminah", "owner123");
-        users[1] = new Staff("ravi", "staff123");
-        for (int i = 0; i < users.length; i++) {
-            System.out.println(users[i] + " can manage pricing: " + users[i].canManagePricing()
-                    + ", menu items: " + users[i].getMenuOptions().length);
-        }
+        String folder = (args.length > 0) ? args[0] : "data";
 
-        // A custom exception being thrown and caught.
-        Product milo = new Product("P001", "Milo 1kg", 32.90, 5);
+        Store store = new Store();
+        FileManager files = new FileManager(folder);
+        files.loadAll(store);
+        printSummary("Loaded", store, files);
+
         try {
-            milo.removeStock(8);
-        } catch (InsufficientStockException e) {
-            System.out.println("Caught: " + e.getMessage());
+            files.saveAll(store);
+        } catch (IOException e) {
+            System.out.println("Could not save: " + e.getMessage());
         }
 
-        CostAlert alert = new CostAlert(milo, 25.00, 28.50);
-        System.out.printf("%s cost up %.1f%%%n", alert.getProduct().getName(), alert.getIncreasePercent());
+        Store reloaded = new Store();
+        files.loadAll(reloaded);
+        printSummary("Reloaded after saving", reloaded, files);
+
+        Product first = reloaded.findProduct("P001");
+        if (first == null) {
+            System.out.println("P001 not found (no product data yet).");
+        } else {
+            System.out.println("P001 after reload: " + first.getName() + ", RM" + first.getSellingPrice()
+                    + ", stock " + first.getStock());
+        }
+    }
+
+    /** Prints how many objects of each kind are in the store. */
+    private static void printSummary(String title, Store store, FileManager files) {
+        System.out.println(title + ": " + store.getUserCount() + " users, "
+                + store.getProductCount() + " products, " + store.getSupplierCount() + " suppliers, "
+                + store.getPurchaseCount() + " purchases, " + store.getSaleCount() + " sales, "
+                + "target " + store.getTargetMarginPercent() + "%, alert " + store.getAlertThresholdPercent()
+                + "%, skipped lines " + files.getSkippedLines());
     }
 }

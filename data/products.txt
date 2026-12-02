@@ -1,0 +1,6 @@
+P001|Milo 1kg|32.9|40
+P002|Minyak Masak 5kg|36.5|25
+P003|Beras Wangi 10kg|42.0|30
+P004|Serbuk Teh 1kg|18.0|35
+P005|Telur Gred A (30 biji)|17.5|20
+P006|Kopi O 500g|14.0|15
