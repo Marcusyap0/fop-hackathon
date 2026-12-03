@@ -89,6 +89,38 @@ public class WebServer implements HttpHandler {
         server.start();
         System.out.println("PriceHikeAlert web version running at http://localhost:" + port
                 + "  (AI key found: " + ai.hasKey() + ")");
+        startKeepAwake(System.getenv("RENDER_EXTERNAL_URL"));
+    }
+
+    /**
+     * The free Render plan puts the site to sleep after 15 minutes with no visitors,
+     * and waking it shows a loading screen. Render gives the site's public address in
+     * RENDER_EXTERNAL_URL, so the server visits itself every 10 minutes to stay awake.
+     * Locally (NetBeans) that variable is missing, so nothing happens.
+     */
+    private static void startKeepAwake(final String siteUrl) {
+        if (siteUrl == null || siteUrl.trim().isEmpty()) {
+            return;
+        }
+        final long tenMinutes = 10L * 60 * 1000;
+        java.util.Timer timer = new java.util.Timer(true); // true: never stops the app from closing
+        timer.schedule(new java.util.TimerTask() {
+            @Override
+            public void run() {
+                try {
+                    java.net.HttpURLConnection conn =
+                            (java.net.HttpURLConnection) new java.net.URL(siteUrl.trim() + "/").openConnection();
+                    conn.setRequestMethod("HEAD");
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(15000);
+                    conn.getResponseCode();
+                    conn.disconnect();
+                } catch (IOException e) {
+                    System.out.println("Keep-awake visit failed: " + e.getMessage());
+                }
+            }
+        }, tenMinutes, tenMinutes);
+        System.out.println("Keep-awake: visiting " + siteUrl + " every 10 minutes");
     }
 
     // ---------- every request starts here ----------
