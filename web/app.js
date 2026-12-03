@@ -165,6 +165,8 @@ $("logout").innerHTML = icon("logout");
 document.querySelectorAll(".quick-btn").forEach((b) => b.insertAdjacentHTML("beforeend", icon("right")));
 $("logout").addEventListener("click", async () => {
   try { await api("logout"); } catch (e) { /* already logged out */ }
+  stockQuery = ""; // the next person starts with the full stock list
+  for (const id in aiReplies) delete aiReplies[id];
   showLogin();
 });
 

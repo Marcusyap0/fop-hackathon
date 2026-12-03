@@ -13,6 +13,8 @@ public class Store {
     public static final int MAX_PRODUCTS = 200;
     public static final int MAX_SUPPLIERS = 100;
     public static final int MAX_RECORDS = 5000;
+    /** Most units one delivery may add, so stock can never grow past what an int can hold. */
+    public static final int MAX_DELIVERY = 100000;
 
     private User[] users = new User[MAX_USERS];
     private int userCount = 0;
@@ -272,6 +274,9 @@ public class Store {
         getSupplier(supplierId);
         if (quantity <= 0) {
             throw new InvalidInputException("Quantity must be more than 0.");
+        }
+        if (quantity > MAX_DELIVERY || product.getStock() > MAX_DELIVERY * 100 - quantity) {
+            throw new InvalidInputException("Quantity is too large (at most " + MAX_DELIVERY + " per delivery).");
         }
         if (unitCost <= 0) {
             throw new InvalidPriceException("Unit cost must be more than RM0.");

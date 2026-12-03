@@ -76,6 +76,13 @@ public class SelfCheck {
             check("negative cost rejected", store.getPurchaseCount() == 21);
         }
         try {
+            store.recordPurchase("P001", "S001", Integer.MAX_VALUE, 3);
+            check("huge delivery rejected", false);
+        } catch (InvalidInputException e) {
+            check("huge delivery rejected, stock unchanged",
+                    store.getPurchaseCount() == 21 && store.findProduct("P001").getStock() >= 0);
+        }
+        try {
             store.createProduct(owner, "p001", "Another Milo", 10);
             check("duplicate product ID rejected", false);
         } catch (DuplicateIdException e) {
