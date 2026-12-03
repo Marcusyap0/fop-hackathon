@@ -416,8 +416,10 @@ public class Store {
         if (alertThresholdPercent <= 0 || alertThresholdPercent > 1000) {
             throw new InvalidPriceException("Alert threshold must be more than 0% and at most 1000%.");
         }
-        log(user, String.format("Settings: target margin %.1f%% -> %.1f%%, alert threshold %.1f%% -> %.1f%%",
-                this.targetMarginPercent, targetMarginPercent, this.alertThresholdPercent, alertThresholdPercent));
+        if (targetMarginPercent != this.targetMarginPercent || alertThresholdPercent != this.alertThresholdPercent) {
+            log(user, String.format("Settings: target margin %.1f%% -> %.1f%%, alert threshold %.1f%% -> %.1f%%",
+                    this.targetMarginPercent, targetMarginPercent, this.alertThresholdPercent, alertThresholdPercent));
+        } // saving the same values again is not a change, so it is not logged
         this.targetMarginPercent = targetMarginPercent;
         this.alertThresholdPercent = alertThresholdPercent;
         save();

@@ -196,7 +196,7 @@ function drawTabs() {
     const item = (n) => {
       const locked = n > data.allowed;
       const on = view === "item-" + n;
-      const text = n === 7 ? "Margin and alert settings" : data.menu[n - 1];   // short enough for one line
+      const text = n === 7 ? "Margin and alert settings" : n === 12 ? "History" : data.menu[n - 1];   // short enough for one line
       return `<button class="tab ${on ? "active" : ""} ${locked ? "locked" : ""}" data-item="${n}" type="button">${icon(locked ? "lock" : ITEM_ICONS[n])}<span>${esc(text)}</span></button>`;
     };
     $("tabs").innerHTML = record + tab("home", "Home", "home", active === "home") + tab("stock", "Stock", "box", active === "stock")
