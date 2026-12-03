@@ -344,3 +344,16 @@ form.card { max-width: 520px; }
 .search svg.i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
 .search input { margin: 0; padding-left: 36px; box-shadow: var(--shadow); border-color: transparent; }
 form .sheet-info { margin: 0 0 16px; }
+
+/* Login preview: deliveries drop in at the top and push the older ones down (app.js previewFeed) */
+.feed { min-height: 170px; }
+.feed .trow { overflow: hidden; }
+.feed .trow.in { animation: rowIn .6s var(--ease) both; }
+.feed .trow.out { animation: rowOut .6s var(--ease) both; }
+.feed .quiet { color: var(--muted); font-weight: 400; }
+@keyframes rowIn {
+  from { opacity: 0; max-height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; background: #fdf3e3; }
+  50% { opacity: 1; background: #fdf3e3; }
+  to { max-height: 80px; background: transparent; }
+}
+@keyframes rowOut { to { opacity: 0; max-height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; } }

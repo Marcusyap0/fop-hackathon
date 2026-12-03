@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=polaris2">
+  <link rel="stylesheet" href="style.css?v=polaris3">
 </head>
 <body>
   <!-- Login: two one-tap demo accounts, plus a normal form; on a computer a preview of the home screen -->
@@ -43,12 +43,12 @@
     <aside class="login-preview" aria-hidden="true">
       <div class="preview">
         <p class="kpi-label">Extra paid on the latest deliveries (demo shop)</p>
-        <p class="kpi-value">RM203.00</p>
+        <p class="kpi-value" id="previewTotal">RM203.00</p>
         <div class="table">
           <div class="thead"><span>Product</span><span class="r">Rise</span><span class="r">Extra paid</span></div>
-          <div class="trow"><span><b>Milo 1kg</b><small>Borong Jaya Trading</small></span><span class="r"><span class="badge">+14.0%</span></span><span class="r num">RM70.00</span></div>
+          <div class="feed" id="previewFeed"><div class="trow"><span><b>Milo 1kg</b><small>Borong Jaya Trading</small></span><span class="r"><span class="badge">+14.0%</span></span><span class="r num">RM70.00</span></div>
           <div class="trow"><span><b>Minyak Masak 5kg</b><small>Pemborong Seri Murni</small></span><span class="r"><span class="badge">+17.1%</span></span><span class="r num">RM70.00</span></div>
-          <div class="trow"><span><b>Telur Gred A (30 biji)</b><small>Borong Jaya Trading</small></span><span class="r"><span class="badge">+16.0%</span></span><span class="r num">RM63.00</span></div>
+          <div class="trow"><span><b>Telur Gred A (30 biji)</b><small>Borong Jaya Trading</small></span><span class="r"><span class="badge">+16.0%</span></span><span class="r num">RM63.00</span></div></div>
         </div>
       </div>
     </aside>
@@ -71,6 +71,6 @@
   </div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script src="app.js?v=polaris2"></script>
+  <script src="app.js?v=polaris3"></script>
 </body>
 </html>

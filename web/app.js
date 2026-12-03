@@ -135,7 +135,6 @@ function showLogin() {
   closeSheet();
   $("app").classList.add("hidden");
   $("login").classList.remove("hidden");
-  countFigures($("login"));
   homeCounted = false;   // the home figures count up again after the next login
 }
 
@@ -719,3 +718,49 @@ if (token) {
 } else {
   showLogin();
 }
+
+// Login preview: replays the demo shop's November deliveries in date order. Rises above the 10% alert threshold
+// add to the total, which ends at the dashboard's RM203.00. Numbers are demo-data (latest cost vs the 3 before it).
+(function previewFeed() {
+  const feed = document.getElementById("previewFeed"), total = document.getElementById("previewTotal");
+  if (!feed || !total || matchMedia("(prefers-reduced-motion: reduce)").matches) return;   // static card stays
+  const deliveries = [
+    ["Milo 1kg", "Borong Jaya Trading", 14.0, 70.00],
+    ["Beras Wangi 10kg", "Ah Seng Wholesale", 2.3, 7.67],
+    ["Serbuk Teh 1kg", "Ah Seng Wholesale", 1.7, 2.40],
+    ["Minyak Masak 5kg", "Pemborong Seri Murni", 17.1, 70.00],
+    ["Telur Gred A (30 biji)", "Borong Jaya Trading", 16.0, 63.00]];
+  let i = 0, sum = 0;
+  const show = v => { total.textContent = "RM" + v.toFixed(2); };
+  function countTo(to) {
+    const from = sum, t0 = performance.now();
+    sum = to;
+    requestAnimationFrame(function step(t) {
+      const k = Math.min((t - t0) / 700, 1);
+      show(from + (to - from) * k);
+      if (k < 1) requestAnimationFrame(step);
+    });
+  }
+  function leave(row) { row.classList.remove("in"); row.classList.add("out"); setTimeout(() => row.remove(), 600); }
+  function tick() {
+    if (feed.offsetParent === null) return;   // hidden: phone layout or logged in
+    if (i === deliveries.length) {            // end of the month: clear and start again
+      i = 0; sum = 0; show(0);
+      feed.querySelectorAll(".trow").forEach(leave);
+      setTimeout(tick, 700);   // don't sit on an empty card for a whole beat
+      return;
+    }
+    const [name, supplier, rise, extra] = deliveries[i++], hike = rise >= 10;
+    const row = document.createElement("div");
+    row.className = "trow in";
+    row.innerHTML = `<span><b>${name}</b><small>${supplier}</small></span>`
+      + `<span class="r"><span class="badge${hike ? "" : " info"}">+${rise.toFixed(1)}%</span></span>`
+      + (hike ? `<span class="r num">RM${extra.toFixed(2)}</span>` : `<span class="r num quiet">No alert</span>`);
+    feed.prepend(row);
+    [...feed.querySelectorAll(".trow:not(.out)")].slice(3).forEach(leave);
+    if (hike) countTo(sum + extra);
+  }
+  feed.replaceChildren(); show(0);
+  tick();
+  setInterval(tick, 2400);
+})();
