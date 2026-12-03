@@ -169,6 +169,7 @@ public class AlertCard extends RoundPanel implements ActionListener {
             results.setVisible(true);
             status.setForeground(Theme.SUCCESS);
             status.setText("Done. This reply was saved to ai_log.txt.");
+            asked = true; // only a real reply turns the button into "Draft again"
         } catch (AIServiceException ex) {
             results.setVisible(false);
             status.setForeground(Theme.WARNING);
@@ -179,7 +180,6 @@ public class AlertCard extends RoundPanel implements ActionListener {
             status.setForeground(Theme.ERROR);
             status.setText(wrap("InvalidInputException: " + ex.getMessage()));
         }
-        asked = true;
         updateLanguage();
         askButton.setEnabled(true);
         // let the card grow to fit the reply
