@@ -25,7 +25,7 @@ import pricehikealert.User;
 
 /**
  * LoginFrame - the first window: the dark "mesh" panel on the left, the login on the right.
- * Two demo buttons fill in the Owner or Staff account; Store.login() still checks the password
+ * Everyone types a username and password; Store.login() checks them
  * and the main window opens for that user (Owner or Staff).
  */
 public class LoginFrame extends JFrame implements ActionListener {
@@ -38,8 +38,6 @@ public class LoginFrame extends JFrame implements ActionListener {
     private JTextField usernameField = new JTextField(16);
     private JPasswordField passwordField = new JPasswordField(16);
     private JButton loginButton = Theme.button("Log in", true);
-    private JButton ownerButton = Theme.button("Try as Owner  →", false);
-    private JButton staffButton = Theme.button("Try as Staff  →", false);
     private JLabel message = Theme.label(" ", Theme.SMALL, Theme.ERROR);
 
     public LoginFrame(Store store, ProfitAnalyzer analyzer, ReportGenerator reports, NegotiationAssistant assistant) {
@@ -62,20 +60,13 @@ public class LoginFrame extends JFrame implements ActionListener {
         hero.add(Theme.label("<html><div style='width:230px'>Java checks every delivery cost against the ones before it. "
                 + "AI drafts the message to your supplier.</div></html>", Theme.BODY, new Color(255, 255, 255, 220)));
 
-        // Right: demo buttons and the normal form
+        // Right: the login form
         JPanel side = new JPanel();
         side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
         side.setBackground(Theme.CANVAS);
         side.setBorder(BorderFactory.createEmptyBorder(36, 34, 30, 34));
-        side.add(left(Theme.label("TRY THE DEMO SHOP", Theme.SMALL_BOLD, Theme.SLATE)));
-        side.add(Box.createVerticalStrut(10));
-        JPanel quick = new JPanel(new GridLayout(2, 1, 0, 10));
-        quick.setOpaque(false);
-        quick.add(ownerButton);
-        quick.add(staffButton);
-        side.add(left(quick));
-        side.add(Box.createVerticalStrut(22));
-        side.add(left(Theme.label("Or log in with a username", Theme.BOLD, Theme.INK)));
+        side.add(Box.createVerticalStrut(60));
+        side.add(left(Theme.label("Log in", Theme.HEADING, Theme.INK)));
         side.add(Box.createVerticalStrut(8));
         JPanel form = new JPanel(new GridLayout(0, 1, 0, 6));
         form.setOpaque(false);
@@ -86,13 +77,9 @@ public class LoginFrame extends JFrame implements ActionListener {
         form.add(message);
         form.add(loginButton);
         side.add(left(form));
-        side.add(Box.createVerticalStrut(14));
-        side.add(left(Theme.label("Demo: owner / owner123  or  staff / staff123", Theme.SMALL, Theme.STONE)));
 
         loginButton.addActionListener(this);
         passwordField.addActionListener(this); // Enter in the password box also logs in
-        ownerButton.addActionListener(this);
-        staffButton.addActionListener(this);
 
         JPanel root = new JPanel(new BorderLayout(0, 0));
         root.setBackground(Theme.CANVAS);
@@ -111,16 +98,9 @@ public class LoginFrame extends JFrame implements ActionListener {
         return c;
     }
 
-    /** Runs when Log in / a demo button is clicked or Enter is pressed in the password box. */
+    /** Runs when Log in is clicked or Enter is pressed in the password box. */
     @Override
     public void actionPerformed(ActionEvent e) {
-        if (e.getSource() == ownerButton) {
-            usernameField.setText("owner");
-            passwordField.setText("owner123");
-        } else if (e.getSource() == staffButton) {
-            usernameField.setText("staff");
-            passwordField.setText("staff123");
-        }
         try {
             User user = store.login(usernameField.getText().trim(), new String(passwordField.getPassword()));
             new MainFrame(store, analyzer, reports, assistant, user).setVisible(true);

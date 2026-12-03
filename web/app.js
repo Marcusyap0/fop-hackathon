@@ -153,16 +153,7 @@ $("loginForm").addEventListener("submit", async (event) => {
   }
 });
 
-// Demo shortcut: fills the demo account in and logs in (the server still checks the password).
-document.querySelectorAll(".quick-btn").forEach((b) => b.addEventListener("click", () => {
-  const form = $("loginForm");
-  form.username.value = b.dataset.user;
-  form.password.value = b.dataset.pass;
-  form.requestSubmit();
-}));
-
 $("logout").innerHTML = icon("logout");
-document.querySelectorAll(".quick-btn").forEach((b) => b.insertAdjacentHTML("beforeend", icon("right")));
 $("logout").addEventListener("click", async () => {
   try { await api("logout"); } catch (e) { /* already logged out */ }
   stockQuery = ""; // the next person starts with the full stock list

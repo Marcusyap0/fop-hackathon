@@ -8,7 +8,8 @@ supplier raised the price; AI explains the numbers in plain words and drafts a m
 ## How to run (NetBeans)
 
 1. File > Open Project, choose this folder (it is a Maven project, no extra libraries).
-2. Run the project (F6). The login window opens; "Try as Owner" / "Try as Staff" log in with one click.
+2. Run the project (F6). The login window opens; type a username and password (there is no one-click login,
+   so Staff cannot get into the Owner side). Demo accounts:
    - Owner: `owner` / `owner123` (all 11 features)
    - Staff: `staff` / `staff123` (purchase, sale, stock; Owner-only items are locked)
    - Home shows the extra money paid because of price hikes, and one card per alert with its cost trend

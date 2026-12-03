@@ -9,35 +9,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=polaris4">
+  <link rel="stylesheet" href="style.css?v=polaris5">
 </head>
 <body>
-  <!-- Login: two one-tap demo accounts, plus a normal form; on a computer a preview of the home screen -->
+  <!-- Login: username and password form; on a computer a preview of the home screen -->
   <main id="login" class="login hidden">
     <section class="login-main">
       <div class="logo"><span class="logo-mark" aria-hidden="true"></span>PriceHikeAlert</div>
       <h1>See which supplier price hikes are eating your margin</h1>
       <p class="lede">Record each delivery. Java compares its cost with the three before it, and AI drafts the message to your supplier.</p>
-      <p class="login-label">Open the demo shop as</p>
-      <div class="quick">
-        <button type="button" class="quick-btn" data-user="owner" data-pass="owner123">
-          <span class="quick-title">Owner</span>
-          <span class="quick-desc">Price hikes, supplier messages, prices and reports</span>
-        </button>
-        <button type="button" class="quick-btn" data-user="staff" data-pass="staff123">
-          <span class="quick-title">Staff</span>
-          <span class="quick-desc">Record purchases and sales, check stock</span>
-        </button>
-      </div>
-      <details class="manual">
-        <summary>Log in with a username</summary>
-        <form id="loginForm">
-          <label>Username <input name="username" autocomplete="username" required></label>
-          <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-          <button class="primary" type="submit">Log in</button>
-          <p class="hint">Demo accounts: owner / owner123 and staff / staff123</p>
-        </form>
-      </details>
+      <form id="loginForm" class="manual">
+        <label>Username <input name="username" autocomplete="username" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary" type="submit">Log in</button>
+      </form>
       <p class="note">WIX1002 FOP Hackathon &middot; Track 5 Business and Productivity &middot; SDG 8</p>
     </section>
     <aside class="login-preview" aria-hidden="true">
@@ -71,6 +56,6 @@
   </div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script src="app.js?v=polaris4"></script>
+  <script src="app.js?v=polaris5"></script>
 </body>
 </html>
