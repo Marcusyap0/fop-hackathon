@@ -15,6 +15,7 @@ public class Store {
     public static final int MAX_RECORDS = 5000;
     /** Most units one delivery may add, so stock can never grow past what an int can hold. */
     public static final int MAX_DELIVERY = 100000;
+    public static final int MAX_HISTORY = 5000;
 
     private User[] users = new User[MAX_USERS];
     private int userCount = 0;
@@ -30,6 +31,10 @@ public class Store {
 
     private SaleRecord[] sales = new SaleRecord[MAX_RECORDS];
     private int saleCount = 0;
+
+    /** Who logged in and who changed what, oldest first. */
+    private HistoryRecord[] history = new HistoryRecord[MAX_HISTORY];
+    private int historyCount = 0;
 
     /** Target profit margin in percent; products below it are flagged in the report. */
     private double targetMarginPercent = 20;
@@ -196,6 +201,33 @@ public class Store {
         saleCount++;
     }
 
+    /**
+     * Stores a history record. When the history is full the oldest record is dropped,
+     * so a full history never stops a sale or a login.
+     */
+    public void addHistoryRecord(HistoryRecord record) {
+        if (historyCount == MAX_HISTORY) {
+            for (int i = 1; i < historyCount; i++) {
+                history[i - 1] = history[i];
+            }
+            historyCount--;
+        }
+        history[historyCount] = record;
+        historyCount++;
+    }
+
+    /** Adds "user did action" to the history with the current Malaysia time (the web server runs in UTC). */
+    private void log(User user, String action) {
+        String time = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kuala_Lumpur"))
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        addHistoryRecord(new HistoryRecord(time, user.getUsername(), action));
+    }
+
+    /** Money as text, e.g. "RM26.00". */
+    private static String rm(double amount) {
+        return String.format("RM%.2f", amount);
+    }
+
     // ---------- business rules (used by the text menu and the GUI) ----------
 
     /** Returns today's date as text, e.g. "2026-12-02". */
@@ -261,14 +293,20 @@ public class Store {
         if (user == null || !user.checkPassword(password)) {
             throw new InvalidInputException("Wrong username or password.");
         }
+        log(user, "Logged in");
+        try {
+            save();
+        } catch (IOException e) {
+            // the login still works; only this history line is not on disk yet
+        }
         return user;
     }
 
     /**
      * Records a delivery from a supplier: saves the purchase and adds the units to stock.
-     * Anyone (Owner or Staff) may do this.
+     * Anyone (Owner or Staff) may do this; the history records who did it.
      */
-    public void recordPurchase(String productId, String supplierId, int quantity, double unitCost)
+    public void recordPurchase(User user, String productId, String supplierId, int quantity, double unitCost)
             throws InvalidInputException, InvalidPriceException, IOException {
         Product product = getProduct(productId);
         getSupplier(supplierId);
@@ -283,6 +321,8 @@ public class Store {
         }
         addPurchaseRecord(new PurchaseRecord(product.getId(), supplierId.toUpperCase(), quantity, unitCost, today()));
         product.addStock(quantity);
+        log(user, "Purchase: " + quantity + " x " + product.getName() + " (" + product.getId() + ") from "
+                + supplierId.toUpperCase() + " at " + rm(unitCost) + " each");
         save();
     }
 
@@ -290,7 +330,7 @@ public class Store {
      * Records a sale at the product's current selling price.
      * Throws InsufficientStockException if there is not enough stock.
      */
-    public SaleRecord recordSale(String productId, int quantity)
+    public SaleRecord recordSale(User user, String productId, int quantity)
             throws InvalidInputException, InsufficientStockException, IOException {
         Product product = getProduct(productId);
         if (quantity <= 0) {
@@ -302,6 +342,8 @@ public class Store {
         product.removeStock(quantity); // throws if not enough stock, before anything is changed
         SaleRecord sale = new SaleRecord(product.getId(), quantity, product.getSellingPrice(), today());
         addSaleRecord(sale);
+        log(user, "Sale: " + quantity + " x " + product.getName() + " (" + product.getId() + ") at "
+                + rm(sale.getUnitPrice()) + " each");
         save();
         return sale;
     }
@@ -317,6 +359,7 @@ public class Store {
             throw new InvalidPriceException("Selling price must be more than RM0.");
         }
         addProduct(new Product(id.trim().toUpperCase(), name.trim(), sellingPrice, 0));
+        log(user, "Added product " + id.trim().toUpperCase() + " " + name.trim() + " at " + rm(sellingPrice));
         save();
     }
 
@@ -345,6 +388,7 @@ public class Store {
         checkText("Supplier name", name);
         checkText("Contact", contact);
         addSupplier(new Supplier(id.trim().toUpperCase(), name.trim(), contact.trim()));
+        log(user, "Added supplier " + id.trim().toUpperCase() + " " + name.trim());
         save();
     }
 
@@ -356,6 +400,8 @@ public class Store {
         if (newPrice <= 0) {
             throw new InvalidPriceException("Selling price must be more than RM0.");
         }
+        log(user, "Price of " + product.getName() + " (" + product.getId() + "): "
+                + rm(product.getSellingPrice()) + " -> " + rm(newPrice));
         product.setSellingPrice(newPrice);
         save();
     }
@@ -370,6 +416,8 @@ public class Store {
         if (alertThresholdPercent <= 0 || alertThresholdPercent > 1000) {
             throw new InvalidPriceException("Alert threshold must be more than 0% and at most 1000%.");
         }
+        log(user, String.format("Settings: target margin %.1f%% -> %.1f%%, alert threshold %.1f%% -> %.1f%%",
+                this.targetMarginPercent, targetMarginPercent, this.alertThresholdPercent, alertThresholdPercent));
         this.targetMarginPercent = targetMarginPercent;
         this.alertThresholdPercent = alertThresholdPercent;
         save();
@@ -390,7 +438,20 @@ public class Store {
         supplierCount = 0;
         purchaseCount = 0;
         saleCount = 0;
+        historyCount = 0; // the demo starts with an empty history ...
         files.loadAll(this);
+        log(user, "Reset demo data"); // ... whose first line says who reset it
+        save();
+    }
+
+    /** Owner only: the history, newest first. */
+    public HistoryRecord[] getHistory(User user) throws PermissionDeniedException {
+        requirePricingPermission(user, "view the history");
+        HistoryRecord[] newestFirst = new HistoryRecord[historyCount];
+        for (int i = 0; i < historyCount; i++) {
+            newestFirst[i] = history[historyCount - 1 - i];
+        }
+        return newestFirst;
     }
 
     /** Writes everything to the data files, if this store was opened with a FileManager. */
@@ -440,6 +501,15 @@ public class Store {
 
     public int getSaleCount() {
         return saleCount;
+    }
+
+    /** The history array, oldest first, for saving. Screens use getHistory(user). */
+    public HistoryRecord[] getHistoryRecords() {
+        return history;
+    }
+
+    public int getHistoryCount() {
+        return historyCount;
     }
 
     public double getTargetMarginPercent() {

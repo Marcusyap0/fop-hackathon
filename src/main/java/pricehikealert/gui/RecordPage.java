@@ -162,7 +162,7 @@ public class RecordPage extends Page {
         String supplierId = selectedId(supplierBox, "supplier");
         int quantity = readInt(quantityField, "Quantity");
         double cost = readDouble(costField, "Unit cost");
-        app.getStore().recordPurchase(productId, supplierId, quantity, cost);
+        app.getStore().recordPurchase(app.getUser(), productId, supplierId, quantity, cost);
 
         Product product = app.getStore().getProduct(productId);
         CostAlert alert = app.getAnalyzer().checkForAlert(product);
@@ -178,7 +178,7 @@ public class RecordPage extends Page {
         app.getStore().checkMenuAccess(app.getUser(), 2);
         String productId = selectedId(productBox, "product");
         int quantity = readInt(quantityField, "Quantity");
-        SaleRecord sale = app.getStore().recordSale(productId, quantity);
+        SaleRecord sale = app.getStore().recordSale(app.getUser(), productId, quantity);
         Product product = app.getStore().getProduct(productId);
         showSuccess(String.format("Saved: %d x RM%.2f = RM%.2f. %s stock left: %d.", sale.getQuantity(),
                 sale.getUnitPrice(), sale.getTotal(), product.getName(), product.getStock()));

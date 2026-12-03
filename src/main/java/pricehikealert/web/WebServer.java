@@ -17,6 +17,7 @@ import pricehikealert.AIServiceException;
 import pricehikealert.CostAlert;
 import pricehikealert.DuplicateIdException;
 import pricehikealert.FileManager;
+import pricehikealert.HistoryRecord;
 import pricehikealert.InsufficientStockException;
 import pricehikealert.InvalidInputException;
 import pricehikealert.InvalidPriceException;
@@ -220,6 +221,16 @@ public class WebServer implements HttpHandler {
         if (action.equals("simulate")) {
             return simulate(user);
         }
+        if (action.equals("history")) {
+            store.checkMenuAccess(user, 12);
+            HistoryRecord[] history = store.getHistory(user);
+            String json = "[";
+            for (int i = 0; i < history.length; i++) {
+                json = json + (i > 0 ? "," : "") + "{\"time\":" + quote(history[i].getTime())
+                        + ",\"user\":" + quote(history[i].getUsername()) + ",\"action\":" + quote(history[i].getAction()) + "}";
+            }
+            return "{\"history\":" + json + "]}";
+        }
         if (action.equals("reset")) {
             store.resetToDemo(user, DEMO_FOLDER);
             return ok("Demo data restored.", false);
@@ -370,7 +381,7 @@ public class WebServer implements HttpHandler {
     private String purchase(User user) throws Exception {
         store.checkMenuAccess(user, 1);
         String productId = param("product");
-        store.recordPurchase(productId, param("supplier"), readInt("quantity", "Quantity"), readDouble("cost", "Unit cost"));
+        store.recordPurchase(user, productId, param("supplier"), readInt("quantity", "Quantity"), readDouble("cost", "Unit cost"));
         Product product = store.getProduct(productId);
         CostAlert alert = analyzer.checkForAlert(product);
         if (alert != null && user.canManagePricing()) { // only the Owner is told about price hikes
@@ -382,7 +393,7 @@ public class WebServer implements HttpHandler {
 
     private String sale(User user) throws Exception {
         store.checkMenuAccess(user, 2);
-        SaleRecord sale = store.recordSale(param("product"), readInt("quantity", "Quantity"));
+        SaleRecord sale = store.recordSale(user, param("product"), readInt("quantity", "Quantity"));
         Product product = store.getProduct(param("product"));
         return ok(String.format("Saved: %d x RM%.2f = RM%.2f. %s stock left: %d.", sale.getQuantity(), sale.getUnitPrice(),
                 sale.getTotal(), product.getName(), product.getStock()), false);

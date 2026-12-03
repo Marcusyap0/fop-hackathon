@@ -33,6 +33,7 @@ const ICONS = {
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/>',
   calc: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14v4M8 18h.01M12 18h.01"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   reset: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
 };
 function icon(name) {
@@ -40,7 +41,7 @@ function icon(name) {
 }
 
 // Icon for each owner menu item number in User.ALL_MENU_ITEMS.
-const ITEM_ICONS = { 4: "addbox", 5: "truck", 6: "tag", 7: "sliders", 8: "bell", 9: "file", 10: "calc", 11: "message" };
+const ITEM_ICONS = { 4: "addbox", 5: "truck", 6: "tag", 7: "sliders", 8: "bell", 9: "file", 10: "calc", 11: "message", 12: "clock" };
 
 // Short button labels for NegotiationAssistant.LANGUAGES (same order).
 const SHORT_LANG = ["Malay", "English", "Manglish"];
@@ -200,7 +201,7 @@ function drawTabs() {
     };
     $("tabs").innerHTML = record + tab("home", "Home", "home", active === "home") + tab("stock", "Stock", "box", active === "stock")
       + `<p class="nav-title">${data.user.owner ? "Owner tools" : "Owner tools (locked)"}</p>`
-      + [4, 5, 6, 7, 8, 9, 10].map(item).join("")
+      + [4, 5, 6, 7, 8, 9, 10, 12].map(item).join("")
       + (data.user.owner ? `<button class="tab tab-reset" id="navReset" type="button">${icon("reset")}<span>Reset demo data</span></button>` : "");
     $("tabs").querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", () => openItem(Number(b.dataset.item))));
     if (data.user.owner) $("navReset").addEventListener("click", resetDemo);
@@ -548,7 +549,7 @@ function drawMore() {
   $("page").innerHTML = `<header class="page-head"><h1 class="page-title">More</h1>
     <p class="page-sub">${owner ? "Shop settings, reports and tools" : "These are for the owner. Staff can see them but not open them"}</p></header>
     <p class="group-title">Products and prices</p><ul class="list">${[4, 5, 6, 7].map(row).join("")}</ul>
-    <p class="group-title">Insights</p><ul class="list">${[8, 9, 10, 11].map(row).join("")}</ul>
+    <p class="group-title">Insights</p><ul class="list">${[8, 9, 10, 11, 12].map(row).join("")}</ul>
     ${owner ? `<p class="group-title">Demo</p><ul class="list"><li><button class="row" type="button" id="reset">
       ${icon("reset")}<span class="row-main"><b>Reset demo data</b><span>Puts the shop back to how it started</span></span></button></li></ul>` : ""}`;
   document.querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", () => openItem(Number(b.dataset.item))));
@@ -616,6 +617,7 @@ const ITEM_PAGES = {
     bindAlerts();
   },
   9: drawReport,
+  12: drawHistory,
   10: () => formPage("Pricing simulation", "Try a target margin and see the price you would need. Nothing is changed",
     `<label>Product <select name="product">${productOptions()}</select></label>
      <label>Target margin to test (%) <input name="target" inputmode="decimal" value="${esc(data.settings.target)}"></label>`, "Calculate", "simulate"),
@@ -632,6 +634,21 @@ async function drawReport() {
     const reply = await api("report");
     $("rep").textContent = reply.profit;
     $("rep2").textContent = reply.alerts;
+  } catch (e) {
+    showError(e);
+  }
+}
+
+// Who logged in and who changed what, newest first. Java writes each line; the page only lists them.
+async function drawHistory() {
+  subPage("History", "Every login and change, newest first, so you can see who keyed in a wrong delivery or price",
+    `<ul class="list" id="hist"><li class="empty">Loading...</li></ul>`);
+  try {
+    const reply = await api("history");
+    if (!$("hist")) return;
+    $("hist").innerHTML = reply.history.length ? reply.history.map((h) => `<li class="row"><div class="row-main">
+      <b>${esc(h.action)}</b><span><span class="num">${esc(h.time)}</span> · ${esc(h.user)}</span></div></li>`).join("")
+      : `<li class="empty"><b>No history yet</b>Logins and changes will appear here</li>`;
   } catch (e) {
     showError(e);
   }

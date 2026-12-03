@@ -19,7 +19,8 @@ public abstract class User {
         "View price-hike alerts",
         "View profit report",
         "Pricing simulation",
-        "Ask AI about an alert"
+        "Ask AI about an alert",
+        "View history (who did what)"
     };
 
     /** How many menu items (from the start of ALL_MENU_ITEMS) Staff may use. */

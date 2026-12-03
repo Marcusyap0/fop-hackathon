@@ -99,6 +99,7 @@ public class ConsoleMenu {
                 case 9: viewProfitReport(); break;
                 case 10: pricingSimulation(); break;
                 case 11: askAI(); break;
+                case 12: viewHistory(); break;
                 default: System.out.println("Unknown choice.");
             }
         } catch (InvalidInputException e) {
@@ -118,6 +119,19 @@ public class ConsoleMenu {
 
     // ---------- menu actions ----------
 
+    /** Owner only: shows who logged in and who changed what, newest first. */
+    private void viewHistory() throws PermissionDeniedException {
+        HistoryRecord[] history = store.getHistory(user);
+        if (history.length == 0) {
+            System.out.println("No history yet.");
+            return;
+        }
+        System.out.printf("%-17s %-10s %s%n", "Time", "User", "What was done");
+        for (int i = 0; i < history.length; i++) {
+            System.out.printf("%-17s %-10s %s%n", history[i].getTime(), history[i].getUsername(), history[i].getAction());
+        }
+    }
+
     private void recordPurchase() throws InvalidInputException, InvalidPriceException, IOException {
         listProducts();
         String productId = readText("Product ID: ");
@@ -125,7 +139,7 @@ public class ConsoleMenu {
         String supplierId = readText("Supplier ID: ");
         int quantity = readInt("Quantity: ");
         double cost = readDouble("Unit cost (RM): ");
-        store.recordPurchase(productId, supplierId, quantity, cost);
+        store.recordPurchase(user, productId, supplierId, quantity, cost);
         System.out.println("Purchase saved. Stock of " + store.getProduct(productId).getName()
                 + " is now " + store.getProduct(productId).getStock() + ".");
         CostAlert alert = analyzer.checkForAlert(store.getProduct(productId));
@@ -139,7 +153,7 @@ public class ConsoleMenu {
         listProducts();
         String productId = readText("Product ID: ");
         int quantity = readInt("Quantity: ");
-        SaleRecord sale = store.recordSale(productId, quantity);
+        SaleRecord sale = store.recordSale(user, productId, quantity);
         System.out.printf("Sale saved: %d x RM%.2f = RM%.2f%n", sale.getQuantity(), sale.getUnitPrice(), sale.getTotal());
     }
 

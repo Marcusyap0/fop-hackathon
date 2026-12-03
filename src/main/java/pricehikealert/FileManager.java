@@ -42,6 +42,19 @@ public class FileManager {
         loadPurchases(store);
         loadSales(store);
         loadSettings(store);
+        loadHistory(store);
+    }
+
+    private void loadHistory(Store store) {
+        String[] lines = readLines("history.txt");
+        for (int i = 0; i < lines.length; i++) {
+            try {
+                String[] f = splitLine(lines[i], 3);
+                store.addHistoryRecord(new HistoryRecord(f[0], f[1], f[2]));
+            } catch (Exception e) {
+                skippedLines++;
+            }
+        }
     }
 
     private void loadUsers(Store store) {
@@ -189,6 +202,13 @@ public class FileManager {
         lines[0] = "targetMargin=" + store.getTargetMarginPercent();
         lines[1] = "alertThreshold=" + store.getAlertThresholdPercent();
         writeLines("settings.txt", lines);
+
+        lines = new String[store.getHistoryCount()];
+        for (int i = 0; i < lines.length; i++) {
+            HistoryRecord h = store.getHistoryRecords()[i];
+            lines[i] = h.getTime() + SEPARATOR + h.getUsername() + SEPARATOR + h.getAction();
+        }
+        writeLines("history.txt", lines);
     }
 
     // ---------- small helpers ----------
@@ -211,7 +231,7 @@ public class FileManager {
 
     /** Every data file name, used when copying the demo data. */
     public static final String[] DATA_FILES = {
-        "users.txt", "products.txt", "suppliers.txt", "purchases.txt", "sales.txt", "settings.txt"
+        "users.txt", "products.txt", "suppliers.txt", "purchases.txt", "sales.txt", "settings.txt", "history.txt"
     };
 
     /** Copies every data file from another folder (e.g. the clean demo data) into this folder. */

@@ -63,20 +63,20 @@ public class SelfCheck {
             check("Staff cannot change price", near(store.findProduct("P001").getSellingPrice(), 32.9));
         }
         try {
-            store.recordSale("P006", 99);
+            store.recordSale(staff, "P006", 99);
             check("selling more than stock rejected", false);
         } catch (InsufficientStockException e) {
             check("selling more than stock rejected, stock unchanged",
                     store.findProduct("P006").getStock() == 15 && store.getSaleCount() == 5);
         }
         try {
-            store.recordPurchase("P001", "S001", 10, -3);
+            store.recordPurchase(staff, "P001", "S001", 10, -3);
             check("negative cost rejected", false);
         } catch (InvalidPriceException e) {
             check("negative cost rejected", store.getPurchaseCount() == 21);
         }
         try {
-            store.recordPurchase("P001", "S001", Integer.MAX_VALUE, 3);
+            store.recordPurchase(staff, "P001", "S001", Integer.MAX_VALUE, 3);
             check("huge delivery rejected", false);
         } catch (InvalidInputException e) {
             check("huge delivery rejected, stock unchanged",
@@ -95,7 +95,7 @@ public class SelfCheck {
             check("name with | rejected", true);
         }
         try {
-            store.recordSale("P999", 1);
+            store.recordSale(staff, "P999", 1);
             check("unknown product rejected", false);
         } catch (InvalidInputException e) {
             check("unknown product rejected", true);
@@ -107,10 +107,30 @@ public class SelfCheck {
             check("wrong password rejected", true);
         }
 
+        // History: who did what
+        int historyBefore = store.getHistoryCount();
+        try {
+            store.recordSale(staff, "P006", 99);
+        } catch (InsufficientStockException e) {
+            check("a rejected sale adds no history line", store.getHistoryCount() == historyBefore);
+        }
+        store.login("staff", "staff123");
+        check("a login adds a history line", store.getHistoryCount() == historyBefore + 1
+                && store.getHistory(owner)[0].getAction().equals("Logged in"));
+        try {
+            store.getHistory(staff);
+            check("Staff cannot view the history", false);
+        } catch (PermissionDeniedException e) {
+            check("Staff cannot view the history", true);
+        }
+
         // Normal actions
-        store.recordSale("P001", 2);
+        store.recordSale(staff, "P001", 2);
+        HistoryRecord newest = store.getHistory(owner)[0];
+        check("the sale is in the history under staff", newest.getUsername().equals("staff")
+                && newest.getAction().startsWith("Sale: 2 x Milo"));
         check("sale lowers stock 40 -> 38", store.findProduct("P001").getStock() == 38 && store.getSaleCount() == 6);
-        store.recordPurchase("P006", "S001", 5, 11.0);
+        store.recordPurchase(staff, "P006", "S001", 5, 11.0);
         check("purchase raises stock 15 -> 20", store.findProduct("P006").getStock() == 20);
         check("P006 not alerted (10.50 -> 11.00 is +4.8%, below 10%)",
                 analyzer.checkForAlert(store.findProduct("P006")) == null);
@@ -118,6 +138,14 @@ public class SelfCheck {
         check("new product gets ID P007, next is P008", newId.equals("P007") && store.nextProductId().equals("P008"));
         store.updateSettings(owner, 25, 4);
         check("with 4% threshold P006 (+4.8%) is alerted", analyzer.checkForAlert(store.findProduct("P006")) != null);
+        check("settings change is in the history with old and new values",
+                store.getHistory(owner)[0].getAction().indexOf("20.0% -> 25.0%") >= 0);
+        Store full = new Store();
+        for (int i = 0; i <= Store.MAX_HISTORY; i++) {
+            full.addHistoryRecord(new HistoryRecord("t", "u", "line " + i));
+        }
+        check("a full history drops its oldest line instead of failing", full.getHistoryCount() == Store.MAX_HISTORY
+                && full.getHistoryRecords()[0].getAction().equals("line 1"));
 
         // Boundary: exactly at the threshold is NOT an alert, just above it is.
         Store small = new Store();

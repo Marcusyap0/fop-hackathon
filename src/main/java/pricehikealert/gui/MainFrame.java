@@ -43,8 +43,8 @@ public class MainFrame extends JFrame implements ActionListener {
     private User user;
 
     private String[] items = User.getAllMenuItems();
-    // Sidebar order: Record, Home, Stock, then Owner items 4-11.
-    private int[] navTargets = {RECORD, HOME, STOCK, 4, 5, 6, 7, 8, 9, 10, ASK_AI};
+    // Sidebar order: Record, Home, Stock, then Owner items 4-12.
+    private int[] navTargets = {RECORD, HOME, STOCK, 4, 5, 6, 7, 8, 9, 10, ASK_AI, 12};
     private JButton[] navButtons = new JButton[navTargets.length];
     private Page[] pages = new Page[items.length + 1];   // index = menu item number, 0 = Home
     private JButton logoutButton = Theme.button("Log out", false);
@@ -120,6 +120,9 @@ public class MainFrame extends JFrame implements ActionListener {
         addPage(STOCK, new StockPage(this));
         for (int n = 4; n <= 10 && n <= allowed; n++) {
             addPage(n, createOwnerPage(n));
+        }
+        if (allowed >= 12) {
+            addPage(12, new HistoryPage(this));
         }
 
         add(header, BorderLayout.NORTH);
