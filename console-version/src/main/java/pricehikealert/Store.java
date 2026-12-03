@@ -1,0 +1,530 @@
+package pricehikealert;
+
+import java.io.IOException;
+
+/**
+ * Store - holds all the shop's data in plain arrays, each with its own counter,
+ * plus the owner's settings. Every screen (text menu or GUI) works through this class.
+ * Searching and adding are done with simple loops; no Java collections are used.
+ */
+public class Store {
+
+    public static final int MAX_USERS = 50;
+    public static final int MAX_PRODUCTS = 200;
+    public static final int MAX_SUPPLIERS = 100;
+    public static final int MAX_RECORDS = 5000;
+    /** Most units one delivery may add, so stock can never grow past what an int can hold. */
+    public static final int MAX_DELIVERY = 100000;
+    public static final int MAX_HISTORY = 5000;
+
+    private User[] users = new User[MAX_USERS];
+    private int userCount = 0;
+
+    private Product[] products = new Product[MAX_PRODUCTS];
+    private int productCount = 0;
+
+    private Supplier[] suppliers = new Supplier[MAX_SUPPLIERS];
+    private int supplierCount = 0;
+
+    private PurchaseRecord[] purchases = new PurchaseRecord[MAX_RECORDS];
+    private int purchaseCount = 0;
+
+    private SaleRecord[] sales = new SaleRecord[MAX_RECORDS];
+    private int saleCount = 0;
+
+    /** Who logged in and who changed what, oldest first. */
+    private HistoryRecord[] history = new HistoryRecord[MAX_HISTORY];
+    private int historyCount = 0;
+
+    /** Target profit margin in percent; products below it are flagged in the report. */
+    private double targetMarginPercent = 20;
+    /** A product is alerted when its latest cost is this many percent above its earlier average. */
+    private double alertThresholdPercent = 10;
+
+    /** Where the data is saved; null means "do not save" (used by tests). */
+    private FileManager files;
+
+    /** Creates an empty store that is never saved to disk. */
+    public Store() {
+        this.files = null;
+    }
+
+    /** Creates a store, loads it from the FileManager's files, and saves there after every change. */
+    public Store(FileManager files) {
+        this.files = files;
+        files.loadAll(this);
+    }
+
+    // ---------- finding things (linear search with a loop) ----------
+
+    /** Returns the user with this username, or null if there is none. */
+    public User findUser(String username) {
+        for (int i = 0; i < userCount; i++) {
+            if (users[i].getUsername().equalsIgnoreCase(username)) {
+                return users[i];
+            }
+        }
+        return null;
+    }
+
+    /** Returns the product with this ID, or null if there is none. */
+    public Product findProduct(String id) {
+        for (int i = 0; i < productCount; i++) {
+            if (products[i].getId().equalsIgnoreCase(id)) {
+                return products[i];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Search: the products whose ID or name contains the keyword (not case-sensitive).
+     * An empty keyword returns every product. The first loop counts the matches,
+     * the second fills an array of exactly that size.
+     */
+    public Product[] searchProducts(String keyword) {
+        String key = (keyword == null) ? "" : keyword.trim().toLowerCase();
+        int count = 0;
+        for (int i = 0; i < productCount; i++) {
+            if (matches(products[i], key)) {
+                count++;
+            }
+        }
+        Product[] result = new Product[count];
+        int next = 0;
+        for (int i = 0; i < productCount; i++) {
+            if (matches(products[i], key)) {
+                result[next] = products[i];
+                next++;
+            }
+        }
+        return result;
+    }
+
+    private boolean matches(Product product, String key) {
+        return product.getId().toLowerCase().contains(key) || product.getName().toLowerCase().contains(key);
+    }
+
+    /** The next free product ID, e.g. P007 when P006 is the biggest, so nobody has to type an ID. */
+    public String nextProductId() {
+        int biggest = 0;
+        for (int i = 0; i < productCount; i++) {
+            biggest = Math.max(biggest, idNumber(products[i].getId(), "P"));
+        }
+        return String.format("P%03d", biggest + 1);
+    }
+
+    /** The next free supplier ID, e.g. S004 when S003 is the biggest. */
+    public String nextSupplierId() {
+        int biggest = 0;
+        for (int i = 0; i < supplierCount; i++) {
+            biggest = Math.max(biggest, idNumber(suppliers[i].getId(), "S"));
+        }
+        return String.format("S%03d", biggest + 1);
+    }
+
+    /** The number part of an ID such as P012 (gives 12), or 0 if the ID has another form. */
+    private int idNumber(String id, String prefix) {
+        if (!id.toUpperCase().startsWith(prefix)) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(id.substring(prefix.length()));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /** Returns the supplier with this ID, or null if there is none. */
+    public Supplier findSupplier(String id) {
+        for (int i = 0; i < supplierCount; i++) {
+            if (suppliers[i].getId().equalsIgnoreCase(id)) {
+                return suppliers[i];
+            }
+        }
+        return null;
+    }
+
+    // ---------- adding things (used when loading files and by the menus) ----------
+
+    /** Adds a user. Throws if the username is taken or the array is full. */
+    public void addUser(User user) throws DuplicateIdException, InvalidInputException {
+        if (findUser(user.getUsername()) != null) {
+            throw new DuplicateIdException("Username already exists: " + user.getUsername());
+        }
+        if (userCount == MAX_USERS) {
+            throw new InvalidInputException("Cannot add more users (limit " + MAX_USERS + ").");
+        }
+        users[userCount] = user;
+        userCount++;
+    }
+
+    /** Adds a product. Throws if the ID is taken or the array is full. */
+    public void addProduct(Product product) throws DuplicateIdException, InvalidInputException {
+        if (findProduct(product.getId()) != null) {
+            throw new DuplicateIdException("Product ID already exists: " + product.getId());
+        }
+        if (productCount == MAX_PRODUCTS) {
+            throw new InvalidInputException("Cannot add more products (limit " + MAX_PRODUCTS + ").");
+        }
+        products[productCount] = product;
+        productCount++;
+    }
+
+    /** Adds a supplier. Throws if the ID is taken or the array is full. */
+    public void addSupplier(Supplier supplier) throws DuplicateIdException, InvalidInputException {
+        if (findSupplier(supplier.getId()) != null) {
+            throw new DuplicateIdException("Supplier ID already exists: " + supplier.getId());
+        }
+        if (supplierCount == MAX_SUPPLIERS) {
+            throw new InvalidInputException("Cannot add more suppliers (limit " + MAX_SUPPLIERS + ").");
+        }
+        suppliers[supplierCount] = supplier;
+        supplierCount++;
+    }
+
+    /** Stores a purchase record as it is (no stock change). Used when loading from file. */
+    public void addPurchaseRecord(PurchaseRecord record) throws InvalidInputException {
+        if (purchaseCount == MAX_RECORDS) {
+            throw new InvalidInputException("Purchase history is full (limit " + MAX_RECORDS + ").");
+        }
+        purchases[purchaseCount] = record;
+        purchaseCount++;
+    }
+
+    /** Stores a sale record as it is (no stock change). Used when loading from file. */
+    public void addSaleRecord(SaleRecord record) throws InvalidInputException {
+        if (saleCount == MAX_RECORDS) {
+            throw new InvalidInputException("Sales history is full (limit " + MAX_RECORDS + ").");
+        }
+        sales[saleCount] = record;
+        saleCount++;
+    }
+
+    /**
+     * Stores a history record. When the history is full the oldest record is dropped,
+     * so a full history never stops a sale or a login.
+     */
+    public void addHistoryRecord(HistoryRecord record) {
+        if (historyCount == MAX_HISTORY) {
+            for (int i = 1; i < historyCount; i++) {
+                history[i - 1] = history[i];
+            }
+            historyCount--;
+        }
+        history[historyCount] = record;
+        historyCount++;
+    }
+
+    /** Adds "user did action" to the history with the current Malaysia time (the web server runs in UTC). */
+    private void log(User user, String action) {
+        String time = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kuala_Lumpur"))
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        addHistoryRecord(new HistoryRecord(time, user.getUsername(), action));
+    }
+
+    /** Money as text, e.g. "RM26.00". */
+    private static String rm(double amount) {
+        return String.format("RM%.2f", amount);
+    }
+
+    // ---------- business rules (used by the text menu and the GUI) ----------
+
+    /** Returns today's date as text, e.g. "2026-12-02". */
+    private String today() {
+        return java.time.LocalDate.now().toString();
+    }
+
+    /**
+     * Checks a piece of text typed by the user: it must not be empty and must not contain "|",
+     * because "|" separates the fields in the data files.
+     */
+    public static void checkText(String label, String value) throws InvalidInputException {
+        if (value == null || value.trim().length() == 0) {
+            throw new InvalidInputException(label + " cannot be empty.");
+        }
+        if (value.indexOf(FileManager.SEPARATOR) >= 0) {
+            throw new InvalidInputException(label + " cannot contain the character |");
+        }
+    }
+
+    /** Throws PermissionDeniedException unless the user is allowed to manage pricing. */
+    private void requirePricingPermission(User user, String action) throws PermissionDeniedException {
+        if (!user.canManagePricing()) {
+            throw new PermissionDeniedException("Only the Owner can " + action + ".");
+        }
+    }
+
+    /**
+     * Checks that the user may open menu item number itemNumber (counting from 1).
+     * Each user type decides its own menu, so this works for any User subclass.
+     */
+    public void checkMenuAccess(User user, int itemNumber) throws PermissionDeniedException, InvalidInputException {
+        String[] all = User.getAllMenuItems();
+        if (itemNumber < 1 || itemNumber > all.length) {
+            throw new InvalidInputException("Please choose a number from 1 to " + all.length + ".");
+        }
+        if (itemNumber > user.getMenuOptions().length) {
+            throw new PermissionDeniedException("Only the Owner can use \"" + all[itemNumber - 1] + "\".");
+        }
+    }
+
+    /** Returns the product with this ID, or throws InvalidInputException if it does not exist. */
+    public Product getProduct(String id) throws InvalidInputException {
+        Product product = findProduct(id);
+        if (product == null) {
+            throw new InvalidInputException("No product with ID " + id + ".");
+        }
+        return product;
+    }
+
+    /** Returns the supplier with this ID, or throws InvalidInputException if it does not exist. */
+    public Supplier getSupplier(String id) throws InvalidInputException {
+        Supplier supplier = findSupplier(id);
+        if (supplier == null) {
+            throw new InvalidInputException("No supplier with ID " + id + ".");
+        }
+        return supplier;
+    }
+
+    /** Returns the user if the username and password match, otherwise throws. */
+    public User login(String username, String password) throws InvalidInputException {
+        User user = findUser(username);
+        if (user == null || !user.checkPassword(password)) {
+            throw new InvalidInputException("Wrong username or password.");
+        }
+        log(user, "Logged in");
+        try {
+            save();
+        } catch (IOException e) {
+            // the login still works; only this history line is not on disk yet
+        }
+        return user;
+    }
+
+    /**
+     * Records a delivery from a supplier: saves the purchase and adds the units to stock.
+     * Anyone (Owner or Staff) may do this; the history records who did it.
+     */
+    public void recordPurchase(User user, String productId, String supplierId, int quantity, double unitCost)
+            throws InvalidInputException, InvalidPriceException, IOException {
+        Product product = getProduct(productId);
+        getSupplier(supplierId);
+        if (quantity <= 0) {
+            throw new InvalidInputException("Quantity must be more than 0.");
+        }
+        if (quantity > MAX_DELIVERY || product.getStock() > MAX_DELIVERY * 100 - quantity) {
+            throw new InvalidInputException("Quantity is too large (at most " + MAX_DELIVERY + " per delivery).");
+        }
+        if (unitCost <= 0) {
+            throw new InvalidPriceException("Unit cost must be more than RM0.");
+        }
+        addPurchaseRecord(new PurchaseRecord(product.getId(), supplierId.toUpperCase(), quantity, unitCost, today()));
+        product.addStock(quantity);
+        log(user, "Purchase: " + quantity + " x " + product.getName() + " (" + product.getId() + ") from "
+                + supplierId.toUpperCase() + " at " + rm(unitCost) + " each");
+        save();
+    }
+
+    /**
+     * Records a sale at the product's current selling price.
+     * Throws InsufficientStockException if there is not enough stock.
+     */
+    public SaleRecord recordSale(User user, String productId, int quantity)
+            throws InvalidInputException, InsufficientStockException, IOException {
+        Product product = getProduct(productId);
+        if (quantity <= 0) {
+            throw new InvalidInputException("Quantity must be more than 0.");
+        }
+        if (saleCount == MAX_RECORDS) {
+            throw new InvalidInputException("Sales history is full (limit " + MAX_RECORDS + ").");
+        }
+        product.removeStock(quantity); // throws if not enough stock, before anything is changed
+        SaleRecord sale = new SaleRecord(product.getId(), quantity, product.getSellingPrice(), today());
+        addSaleRecord(sale);
+        log(user, "Sale: " + quantity + " x " + product.getName() + " (" + product.getId() + ") at "
+                + rm(sale.getUnitPrice()) + " each");
+        save();
+        return sale;
+    }
+
+    /** Owner only: adds a new product with zero stock. */
+    public void createProduct(User user, String id, String name, double sellingPrice)
+            throws PermissionDeniedException, InvalidInputException, InvalidPriceException,
+            DuplicateIdException, IOException {
+        requirePricingPermission(user, "add products");
+        checkText("Product ID", id);
+        checkText("Product name", name);
+        if (sellingPrice <= 0) {
+            throw new InvalidPriceException("Selling price must be more than RM0.");
+        }
+        addProduct(new Product(id.trim().toUpperCase(), name.trim(), sellingPrice, 0));
+        log(user, "Added product " + id.trim().toUpperCase() + " " + name.trim() + " at " + rm(sellingPrice));
+        save();
+    }
+
+    /** Owner only: adds a new product with the next free ID (see nextProductId). Returns that ID. */
+    public String createProduct(User user, String name, double sellingPrice)
+            throws PermissionDeniedException, InvalidInputException, InvalidPriceException,
+            DuplicateIdException, IOException {
+        String id = nextProductId();
+        createProduct(user, id, name, sellingPrice);
+        return id;
+    }
+
+    /** Owner only: adds a new supplier with the next free ID (see nextSupplierId). Returns that ID. */
+    public String createSupplier(User user, String name, String contact)
+            throws PermissionDeniedException, InvalidInputException, DuplicateIdException, IOException {
+        String id = nextSupplierId();
+        createSupplier(user, id, name, contact);
+        return id;
+    }
+
+    /** Owner only: adds a new supplier. */
+    public void createSupplier(User user, String id, String name, String contact)
+            throws PermissionDeniedException, InvalidInputException, DuplicateIdException, IOException {
+        requirePricingPermission(user, "add suppliers");
+        checkText("Supplier ID", id);
+        checkText("Supplier name", name);
+        checkText("Contact", contact);
+        addSupplier(new Supplier(id.trim().toUpperCase(), name.trim(), contact.trim()));
+        log(user, "Added supplier " + id.trim().toUpperCase() + " " + name.trim());
+        save();
+    }
+
+    /** Owner only: changes a product's selling price. */
+    public void changeSellingPrice(User user, String productId, double newPrice)
+            throws PermissionDeniedException, InvalidInputException, InvalidPriceException, IOException {
+        requirePricingPermission(user, "change selling prices");
+        Product product = getProduct(productId);
+        if (newPrice <= 0) {
+            throw new InvalidPriceException("Selling price must be more than RM0.");
+        }
+        log(user, "Price of " + product.getName() + " (" + product.getId() + "): "
+                + rm(product.getSellingPrice()) + " -> " + rm(newPrice));
+        product.setSellingPrice(newPrice);
+        save();
+    }
+
+    /** Owner only: sets the target margin (0 to 99%) and the alert threshold (more than 0%). */
+    public void updateSettings(User user, double targetMarginPercent, double alertThresholdPercent)
+            throws PermissionDeniedException, InvalidPriceException, IOException {
+        requirePricingPermission(user, "change the target margin and alert threshold");
+        if (targetMarginPercent < 0 || targetMarginPercent >= 100) {
+            throw new InvalidPriceException("Target margin must be from 0% to below 100%.");
+        }
+        if (alertThresholdPercent <= 0 || alertThresholdPercent > 1000) {
+            throw new InvalidPriceException("Alert threshold must be more than 0% and at most 1000%.");
+        }
+        if (targetMarginPercent != this.targetMarginPercent || alertThresholdPercent != this.alertThresholdPercent) {
+            log(user, String.format("Settings: target margin %.1f%% -> %.1f%%, alert threshold %.1f%% -> %.1f%%",
+                    this.targetMarginPercent, targetMarginPercent, this.alertThresholdPercent, alertThresholdPercent));
+        } // saving the same values again is not a change, so it is not logged
+        this.targetMarginPercent = targetMarginPercent;
+        this.alertThresholdPercent = alertThresholdPercent;
+        save();
+    }
+
+    /**
+     * Owner only: replaces all data with the clean demo data from demoFolder and loads it again.
+     * Used before a live demo, after visitors have changed things.
+     */
+    public void resetToDemo(User user, String demoFolder) throws PermissionDeniedException, IOException {
+        requirePricingPermission(user, "reset the demo data");
+        if (files == null) {
+            return;
+        }
+        files.copyAllFrom(demoFolder);
+        userCount = 0;
+        productCount = 0;
+        supplierCount = 0;
+        purchaseCount = 0;
+        saleCount = 0;
+        historyCount = 0; // the demo starts with an empty history ...
+        files.loadAll(this);
+        log(user, "Reset demo data"); // ... whose first line says who reset it
+        save();
+    }
+
+    /** Owner only: the history, newest first. */
+    public HistoryRecord[] getHistory(User user) throws PermissionDeniedException {
+        requirePricingPermission(user, "view the history");
+        HistoryRecord[] newestFirst = new HistoryRecord[historyCount];
+        for (int i = 0; i < historyCount; i++) {
+            newestFirst[i] = history[historyCount - 1 - i];
+        }
+        return newestFirst;
+    }
+
+    /** Writes everything to the data files, if this store was opened with a FileManager. */
+    public void save() throws IOException {
+        if (files != null) {
+            files.saveAll(this);
+        }
+    }
+
+    // ---------- getters for the arrays and counters ----------
+
+    public User[] getUsers() {
+        return users;
+    }
+
+    public int getUserCount() {
+        return userCount;
+    }
+
+    public Product[] getProducts() {
+        return products;
+    }
+
+    public int getProductCount() {
+        return productCount;
+    }
+
+    public Supplier[] getSuppliers() {
+        return suppliers;
+    }
+
+    public int getSupplierCount() {
+        return supplierCount;
+    }
+
+    public PurchaseRecord[] getPurchases() {
+        return purchases;
+    }
+
+    public int getPurchaseCount() {
+        return purchaseCount;
+    }
+
+    public SaleRecord[] getSales() {
+        return sales;
+    }
+
+    public int getSaleCount() {
+        return saleCount;
+    }
+
+    /** The history array, oldest first, for saving. Screens use getHistory(user). */
+    public HistoryRecord[] getHistoryRecords() {
+        return history;
+    }
+
+    public int getHistoryCount() {
+        return historyCount;
+    }
+
+    public double getTargetMarginPercent() {
+        return targetMarginPercent;
+    }
+
+    public double getAlertThresholdPercent() {
+        return alertThresholdPercent;
+    }
+
+    /** Sets both settings without a permission check. Only FileManager uses this when loading. */
+    public void loadSettings(double targetMarginPercent, double alertThresholdPercent) {
+        this.targetMarginPercent = targetMarginPercent;
+        this.alertThresholdPercent = alertThresholdPercent;
+    }
+}

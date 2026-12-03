@@ -1,0 +1,7 @@
+# Copy this file to config.txt and put your own ILMU API key on the key line.
+# config.txt is never uploaded to GitHub.
+apiUrl=https://api.ilmu.ai/v1/chat/completions
+model=ilmu-v3.1
+key=PASTE_YOUR_KEY_HERE
+# Most AI requests per hour (0 = no limit), protects your API credit
+maxCallsPerHour=30

@@ -20,6 +20,13 @@ supplier raised the price; AI explains the numbers in plain words and drafts a m
 The program reads and writes files relative to this folder, so always run it from here
 (NetBeans does this by default). Java 17 or newer is needed.
 
+## Console version (second project, terminal only)
+
+`console-version/` is a separate NetBeans project with only the Java back end and the Scanner text menu
+(no Swing, no web page), so the code is short to read and everything runs in the terminal. Open that folder in
+NetBeans and press F6, or see `console-version/README.md` to run it with `javac` / `java`. It is made from this
+project's classes by `./make-console-version.sh`; run the script again after changing the back end.
+
 ## Web version (same back end, in a browser)
 
 `pricehikealert.web.WebServer` uses Java's built-in `HttpServer` to serve the page in `web/` and answer its
