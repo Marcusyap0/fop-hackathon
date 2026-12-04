@@ -603,7 +603,7 @@ const ITEM_PAGES = {
   5: () => formPage("Add a supplier", "Suppliers appear in the purchase form and the price comparison",
     `<p class="sheet-info">The supplier ID (like S004) is made for you</p>
      <label>Supplier name <input name="name" autocomplete="off"></label>
-     <label>Contact <input name="contact" placeholder="phone or email" autocomplete="off"></label>`, "Add supplier", "supplier"),
+     <label>Phone number <input name="contact" type="tel" inputmode="tel" placeholder="e.g. 012-3456789" autocomplete="off"></label>`, "Add supplier", "supplier"),
   6: () => formPage("Change selling price", "Only the owner can change prices. The stock page shows cost and margin",
     `<label>Product <select name="product">${productOptions()}</select></label>
      <label>New selling price (RM) <input name="price" inputmode="decimal" autocomplete="off"></label>`, "Save price", "price"),

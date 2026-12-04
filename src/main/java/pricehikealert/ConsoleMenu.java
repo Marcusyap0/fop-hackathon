@@ -179,7 +179,7 @@ public class ConsoleMenu {
     private void addSupplier() throws PermissionDeniedException, InvalidInputException, DuplicateIdException,
             IOException {
         String name = readText("Supplier name: ");
-        String contact = readText("Contact (phone or email): ");
+        String contact = readText("Contact (phone number, e.g. 012-3456789): ");
         String id = store.createSupplier(user, name, contact);
         System.out.println("Supplier " + id + " added.");
     }

@@ -21,7 +21,7 @@ public class AddSupplierPage extends Page {
         idField.setEditable(false); // the ID is made by Store.nextSupplierId()
         addRow("Supplier ID (made for you)", idField);
         addRow("Supplier name", nameField);
-        addRow("Contact (phone or email)", contactField);
+        addRow("Contact (phone number)", contactField);
         addButton("Add supplier");
     }
 

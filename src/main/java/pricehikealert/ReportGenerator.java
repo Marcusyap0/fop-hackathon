@@ -25,7 +25,13 @@ public class ReportGenerator {
     public String buildProfitReport() {
         String text = "PROFIT REPORT (" + java.time.LocalDate.now() + ")\n";
         text = text + String.format("Target margin: %.1f%%%n%n", store.getTargetMarginPercent());
-        text = text + String.format("%-6s %-24s %9s %9s %8s %6s %10s%n",
+        // The Product column is as wide as the longest name, so long names never push the other columns out of line.
+        int nameWidth = "Product".length();
+        for (int i = 0; i < store.getProductCount(); i++) {
+            nameWidth = Math.max(nameWidth, store.getProducts()[i].getName().length());
+        }
+        String nameColumn = "%-" + nameWidth + "s";
+        text = text + String.format("%-6s " + nameColumn + " %9s %9s %8s %6s %10s%n",
                 "ID", "Product", "Price", "Cost", "Margin", "Sold", "Revenue");
         int belowTarget = 0;
         for (int i = 0; i < store.getProductCount(); i++) {
@@ -46,7 +52,7 @@ public class ReportGenerator {
                     marginText = "no cost"; // cannot happen after hasPurchases, kept for safety
                 }
             }
-            text = text + String.format("%-6s %-24s %9.2f %9s %8s %6d %10.2f%s%n",
+            text = text + String.format("%-6s " + nameColumn + " %9.2f %9s %8s %6d %10.2f%s%n",
                     p.getId(), p.getName(), p.getSellingPrice(), costText, marginText,
                     analyzer.getUnitsSold(p.getId()), analyzer.getRevenue(p.getId()), flag);
         }

@@ -248,6 +248,27 @@ public class Store {
         }
     }
 
+    /**
+     * Checks a phone number: only digits, spaces, "-" and a leading "+", with 7 to 15 digits
+     * (for example 012-3456789 or +60 3-4123 4567). Letters like "HAHAHA" are rejected.
+     */
+    public static void checkPhone(String value) throws InvalidInputException {
+        checkText("Contact", value);
+        String phone = value.trim();
+        int digits = 0;
+        for (int i = 0; i < phone.length(); i++) {
+            char c = phone.charAt(i);
+            if (c >= '0' && c <= '9') {
+                digits++;
+            } else if (!(c == '-' || c == ' ' || (c == '+' && i == 0))) {
+                throw new InvalidInputException("Contact must be a phone number (digits only, like 012-3456789).");
+            }
+        }
+        if (digits < 7 || digits > 15) {
+            throw new InvalidInputException("Contact must have 7 to 15 digits.");
+        }
+    }
+
     /** Throws PermissionDeniedException unless the user is allowed to manage pricing. */
     private void requirePricingPermission(User user, String action) throws PermissionDeniedException {
         if (!user.canManagePricing()) {
@@ -386,7 +407,7 @@ public class Store {
         requirePricingPermission(user, "add suppliers");
         checkText("Supplier ID", id);
         checkText("Supplier name", name);
-        checkText("Contact", contact);
+        checkPhone(contact);
         addSupplier(new Supplier(id.trim().toUpperCase(), name.trim(), contact.trim()));
         log(user, "Added supplier " + id.trim().toUpperCase() + " " + name.trim());
         save();

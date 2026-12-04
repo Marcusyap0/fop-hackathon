@@ -100,6 +100,25 @@ public class SelfCheck {
         } catch (InvalidInputException e) {
             check("unknown product rejected", true);
         }
+        // Supplier contact must be a phone number.
+        String[] badPhones = {"HAHAHA", "012-abc4567", "12345", "1-2-3"};
+        boolean allBadRejected = true;
+        for (int i = 0; i < badPhones.length; i++) {
+            try {
+                Store.checkPhone(badPhones[i]);
+                allBadRejected = false;
+            } catch (InvalidInputException e) {
+                // expected
+            }
+        }
+        check("contact with letters or too few digits rejected", allBadRejected);
+        try {
+            Store.checkPhone("012-3456789");
+            Store.checkPhone("+60 3-4123 4567");
+            check("real phone numbers accepted", true);
+        } catch (InvalidInputException e) {
+            check("real phone numbers accepted", false);
+        }
         try {
             store.login("owner", "wrong");
             check("wrong password rejected", false);
