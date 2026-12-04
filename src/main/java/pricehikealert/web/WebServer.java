@@ -489,23 +489,11 @@ public class WebServer implements HttpHandler {
     }
 
     private int readInt(String name, String label) throws InvalidInputException {
-        try {
-            return Integer.parseInt(param(name).trim());
-        } catch (NumberFormatException e) {
-            throw new InvalidInputException(label + " must be a whole number, e.g. 5.");
-        }
+        return Store.parseWholeNumber(label, param(name));
     }
 
     private double readDouble(String name, String label) throws InvalidInputException {
-        try {
-            double value = Double.parseDouble(param(name).trim());
-            if (Double.isNaN(value) || Double.isInfinite(value)) {
-                throw new NumberFormatException();
-            }
-            return value;
-        } catch (NumberFormatException e) {
-            throw new InvalidInputException(label + " must be a number, e.g. 12.50.");
-        }
+        return Store.parseDecimal(label, param(name));
     }
 
     private static String readAll(InputStream stream) {

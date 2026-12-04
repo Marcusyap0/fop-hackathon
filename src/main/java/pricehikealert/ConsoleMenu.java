@@ -303,9 +303,9 @@ public class ConsoleMenu {
         while (true) {
             String text = readText(prompt);
             try {
-                return Integer.parseInt(text);
-            } catch (NumberFormatException e) {
-                System.out.println("Please type a whole number, e.g. 5.");
+                return Store.parseWholeNumber("Your answer", text);
+            } catch (InvalidInputException e) {
+                System.out.println(e.getMessage());
             }
         }
     }
@@ -315,14 +315,9 @@ public class ConsoleMenu {
         while (true) {
             String text = readText(prompt);
             try {
-                double value = Double.parseDouble(text);
-                // parseDouble also accepts "NaN" and "Infinity", which are not real prices.
-                if (Double.isNaN(value) || Double.isInfinite(value)) {
-                    throw new NumberFormatException();
-                }
-                return value;
-            } catch (NumberFormatException e) {
-                System.out.println("Please type a number, e.g. 12.50.");
+                return Store.parseDecimal("Your answer", text);
+            } catch (InvalidInputException e) {
+                System.out.println(e.getMessage());
             }
         }
     }

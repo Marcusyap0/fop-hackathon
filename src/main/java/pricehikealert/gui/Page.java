@@ -117,24 +117,11 @@ public abstract class Page extends JPanel implements ActionListener {
     // ---------- safe input: bad typing becomes InvalidInputException, never a crash ----------
 
     protected int readInt(JTextField f, String name) throws InvalidInputException {
-        try {
-            return Integer.parseInt(f.getText().trim());
-        } catch (NumberFormatException e) {
-            throw new InvalidInputException(name + " must be a whole number, e.g. 5.");
-        }
+        return Store.parseWholeNumber(name, f.getText());
     }
 
     protected double readDouble(JTextField f, String name) throws InvalidInputException {
-        try {
-            double value = Double.parseDouble(f.getText().trim());
-            // parseDouble also accepts "NaN" and "Infinity", which are not real numbers here.
-            if (Double.isNaN(value) || Double.isInfinite(value)) {
-                throw new NumberFormatException();
-            }
-            return value;
-        } catch (NumberFormatException e) {
-            throw new InvalidInputException(name + " must be a number, e.g. 12.50.");
-        }
+        return Store.parseDecimal(name, f.getText());
     }
 
     // ---------- product and supplier drop-downs ("P001 - Milo 1kg") ----------

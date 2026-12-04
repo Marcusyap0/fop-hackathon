@@ -235,6 +235,9 @@ public class Store {
         return java.time.LocalDate.now().toString();
     }
 
+    /** Longest name or contact allowed, so reports and tables stay readable. */
+    public static final int MAX_TEXT_LENGTH = 60;
+
     /**
      * Checks a piece of text typed by the user: it must not be empty and must not contain "|",
      * because "|" separates the fields in the data files.
@@ -246,6 +249,63 @@ public class Store {
         if (value.indexOf(FileManager.SEPARATOR) >= 0) {
             throw new InvalidInputException(label + " cannot contain the character |");
         }
+        if (value.trim().length() > MAX_TEXT_LENGTH) {
+            throw new InvalidInputException(label + " is too long (at most " + MAX_TEXT_LENGTH + " characters).");
+        }
+    }
+
+    /**
+     * Reads a whole number typed by the user, e.g. "5". Only the digits 0-9 are allowed (at most 9),
+     * so "+5", "5.0", "1e3" or "abc" are refused with a clear message instead of being guessed.
+     * A leading "-" is let through so the range check after it can say "must be more than 0".
+     */
+    public static int parseWholeNumber(String label, String text) throws InvalidInputException {
+        String value = text == null ? "" : text.trim();
+        int sign = 1;
+        if (value.startsWith("-")) {
+            sign = -1;
+            value = value.substring(1);
+        }
+        if (value.length() == 0 || value.length() > 9) {
+            throw new InvalidInputException(label + " must be a whole number, e.g. 5.");
+        }
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c < '0' || c > '9') {
+                throw new InvalidInputException(label + " must be a whole number, e.g. 5.");
+            }
+        }
+        return sign * Integer.parseInt(value);
+    }
+
+    /**
+     * Reads an amount or percentage typed by the user, e.g. "12.50": digits, then at most one "."
+     * followed by 1 or 2 digits, and at most 7 digits before the ".". Java's own parseDouble would
+     * also accept "1e3", "5d", "0x1p3" or "NaN", so every character is checked here first.
+     * A leading "-" is let through so the price check after it can throw InvalidPriceException.
+     */
+    public static double parseDecimal(String label, String text) throws InvalidInputException {
+        String value = text == null ? "" : text.trim();
+        double sign = 1;
+        if (value.startsWith("-")) {
+            sign = -1;
+            value = value.substring(1);
+        }
+        String message = label + " must be a number with at most 2 decimal places, e.g. 12.50.";
+        int dot = value.indexOf('.');
+        String whole = dot < 0 ? value : value.substring(0, dot);
+        String fraction = dot < 0 ? "" : value.substring(dot + 1);
+        if (whole.length() == 0 || whole.length() > 7 || (dot >= 0 && (fraction.length() == 0 || fraction.length() > 2))) {
+            throw new InvalidInputException(message);
+        }
+        String digits = whole + fraction;
+        for (int i = 0; i < digits.length(); i++) {
+            char c = digits.charAt(i);
+            if (c < '0' || c > '9') {
+                throw new InvalidInputException(message);
+            }
+        }
+        return sign * Double.parseDouble(value);
     }
 
     /**

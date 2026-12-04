@@ -100,6 +100,42 @@ public class SelfCheck {
         } catch (InvalidInputException e) {
             check("unknown product rejected", true);
         }
+        // Number fields accept only plain digits (and up to 2 decimal places for amounts).
+        String[] badWhole = {"+5", "5.0", "1e3", "--3", "abc", "", "1234567890", "\u0663"};
+        boolean wholeOk = true;
+        for (int i = 0; i < badWhole.length; i++) {
+            try {
+                Store.parseWholeNumber("Quantity", badWhole[i]);
+                wholeOk = false;
+            } catch (InvalidInputException e) {
+                // expected
+            }
+        }
+        check("whole number: +5, 5.0, 1e3, abc, too long rejected", wholeOk);
+        String[] badDecimal = {"1e3", "5d", "0x1p3", "NaN", "12.", ".5", "12.505", "1,000", "RM12", "-", "12345678"};
+        boolean decimalOk = true;
+        for (int i = 0; i < badDecimal.length; i++) {
+            try {
+                Store.parseDecimal("Unit cost", badDecimal[i]);
+                decimalOk = false;
+            } catch (InvalidInputException e) {
+                // expected
+            }
+        }
+        check("amount: 1e3, 5d, 0x1p3, NaN, 12.505, 1,000, RM12 rejected", decimalOk);
+        try {
+            check("normal numbers accepted (7, 12.5, 12.50, 0.99)", Store.parseWholeNumber("Quantity", " 7 ") == 7
+                    && near(Store.parseDecimal("Cost", "12.5"), 12.5) && near(Store.parseDecimal("Cost", "12.50"), 12.5)
+                    && near(Store.parseDecimal("Cost", "0.99"), 0.99));
+        } catch (InvalidInputException e) {
+            check("normal numbers accepted (7, 12.5, 12.50, 0.99)", false);
+        }
+        try {
+            Store.checkText("Product name", "This product name is far too long to fit in any table or report row");
+            check("name over 60 characters rejected", false);
+        } catch (InvalidInputException e) {
+            check("name over 60 characters rejected", true);
+        }
         // Supplier contact must be a phone number.
         String[] badPhones = {"HAHAHA", "012-abc4567", "12345", "1-2-3"};
         boolean allBadRejected = true;
