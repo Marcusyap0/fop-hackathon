@@ -203,7 +203,13 @@ public class WebServer implements HttpHandler {
         }
         if (action.equals("report")) {
             store.checkMenuAccess(user, 9);
-            return "{\"profit\":" + quote(reports.buildProfitReport()) + ",\"alerts\":" + quote(reports.buildAlertReport()) + "}";
+            String[][] rows = reports.getProfitRows();
+            String rowsJson = "[";
+            for (int i = 0; i < rows.length; i++) {
+                rowsJson = rowsJson + (i > 0 ? "," : "") + stringArray(rows[i]);
+            }
+            return "{\"profit\":" + quote(reports.buildProfitReport()) + ",\"alerts\":" + quote(reports.buildAlertReport())
+                    + ",\"rows\":" + rowsJson + "],\"below\":" + reports.countBelowTarget(rows) + "}";
         }
         if (action.equals("save-reports")) {
             store.checkMenuAccess(user, 9);
@@ -237,9 +243,9 @@ public class WebServer implements HttpHandler {
             int index = readInt("index", "Record");
             int quantity = readInt("quantity", "Quantity");
             if (purchase) {
-                store.cancelPurchase(user, index, param("product"), quantity);
+                store.cancelPurchase(user, index, param("product"), param("supplier"), quantity, readDouble("cost", "Unit cost"));
             } else {
-                store.cancelSale(user, index, param("product"), quantity);
+                store.cancelSale(user, index, param("product"), quantity, param("date"));
             }
             return ok("Cancelled. Stock is back to " + store.getProduct(param("product")).getStock() + ".", false);
         }
@@ -293,14 +299,14 @@ public class WebServer implements HttpHandler {
         int shown = 0;
         for (int i = store.getPurchaseCount() - 1; i >= 0 && i >= store.getPurchaseCount() - 5; i--) {
             PurchaseRecord r = store.getPurchases()[i];
-            json = json + (shown > 0 ? "," : "") + undoJson("purchase", i, r.getProductId(), r.getQuantity()).replace("}",
+            json = json + (shown > 0 ? "," : "") + purchaseJson(i).replace("}",
                     ",\"text\":" + quote(String.format("Purchase %s: %d x %s from %s at RM%.2f", r.getDate(), r.getQuantity(),
                             productName(r.getProductId()), supplierName(r.getSupplierId()), r.getUnitCost())) + "}");
             shown++;
         }
         for (int i = store.getSaleCount() - 1; i >= 0 && i >= store.getSaleCount() - 5; i--) {
             SaleRecord r = store.getSales()[i];
-            json = json + (shown > 0 ? "," : "") + undoJson("sale", i, r.getProductId(), r.getQuantity()).replace("}",
+            json = json + (shown > 0 ? "," : "") + saleJson(i).replace("}",
                     ",\"text\":" + quote(String.format("Sale %s: %d x %s at RM%.2f", r.getDate(), r.getQuantity(),
                             productName(r.getProductId()), r.getUnitPrice())) + "}");
             shown++;
@@ -433,7 +439,7 @@ public class WebServer implements HttpHandler {
         store.recordPurchase(user, productId, param("supplier"), readInt("quantity", "Quantity"), readDouble("cost", "Unit cost"));
         Product product = store.getProduct(productId);
         CostAlert alert = analyzer.checkForAlert(product);
-        String undo = undoJson("purchase", store.getPurchaseCount() - 1, product.getId(), readInt("quantity", "Quantity"));
+        String undo = purchaseJson(store.getPurchaseCount() - 1);
         if (alert != null && user.canManagePricing()) { // only the Owner is told about price hikes
             return withUndo(ok(String.format("Saved. %s cost is up %.1f%% (RM%.2f -> RM%.2f).", product.getName(),
                     alert.getIncreasePercent(), alert.getPreviousAverageCost(), alert.getLatestCost()), true), undo);
@@ -447,7 +453,7 @@ public class WebServer implements HttpHandler {
         Product product = store.getProduct(param("product"));
         return withUndo(ok(String.format("Saved: %d x RM%.2f = RM%.2f. %s stock left: %d.", sale.getQuantity(), sale.getUnitPrice(),
                 sale.getTotal(), product.getName(), product.getStock()), false),
-                undoJson("sale", store.getSaleCount() - 1, product.getId(), sale.getQuantity()));
+                saleJson(store.getSaleCount() - 1));
     }
 
     private String simulate(User user) throws Exception {
@@ -499,8 +505,14 @@ public class WebServer implements HttpHandler {
                 return "{\"ok\":true,\"explain\":" + quote(parts[0]) + ",\"message\":" + quote(parts[1]) + "}";
             }
         } catch (AIServiceException e) {
-            return "{\"ok\":false,\"fallback\":" + quote("AI is not available right now: " + e.getMessage()
-                    + " Alerts, reports and pricing simulation still work without AI.") + "}";
+            // AI is off or failed: send a ready-made message instead, so the owner still has something to copy
+            String template = "";
+            try {
+                template = assistant.buildTemplateMessage(chosen, language);
+            } catch (InvalidInputException ignored) {
+                template = ""; // language already checked by buildPrompt, kept for safety
+            }
+            return "{\"ok\":false,\"reason\":" + quote(e.getMessage()) + ",\"message\":" + quote(template) + "}";
         }
     }
 
@@ -571,10 +583,22 @@ public class WebServer implements HttpHandler {
         return json + "]";
     }
 
-    /** What the page sends back to cancel a record: its kind, position, product and quantity. */
-    private static String undoJson(String kind, int index, String productId, int quantity) {
-        return "{\"kind\":" + quote(kind) + ",\"index\":" + index + ",\"product\":" + quote(productId)
-                + ",\"quantity\":" + quantity + "}";
+    /**
+     * What the page sends back to cancel a purchase: its position plus product, supplier, quantity and cost,
+     * so Java can check the record at that position is still the same one.
+     */
+    private String purchaseJson(int index) {
+        PurchaseRecord r = store.getPurchases()[index];
+        return "{\"kind\":\"purchase\",\"index\":" + index + ",\"product\":" + quote(r.getProductId())
+                + ",\"supplier\":" + quote(r.getSupplierId()) + ",\"quantity\":" + r.getQuantity()
+                + ",\"cost\":" + quote(String.format("%.2f", r.getUnitCost())) + "}";
+    }
+
+    /** Same for a sale: position, product, quantity and date. */
+    private String saleJson(int index) {
+        SaleRecord r = store.getSales()[index];
+        return "{\"kind\":\"sale\",\"index\":" + index + ",\"product\":" + quote(r.getProductId())
+                + ",\"quantity\":" + r.getQuantity() + ",\"date\":" + quote(r.getDate()) + "}";
     }
 
     /** Adds the undo details to an ok(...) reply, so the page can offer an Undo button. */

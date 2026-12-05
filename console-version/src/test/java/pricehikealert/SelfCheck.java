@@ -192,35 +192,45 @@ public class SelfCheck {
         // Cancelling records keyed in wrongly (the original history line stays, a "Cancelled" line is added)
         int purchasesBefore = store.getPurchaseCount();
         store.recordPurchase(staff, "P006", "S001", 5, 110.0); // typo: 110 instead of 11
-        store.cancelPurchase(staff, store.getPurchaseCount() - 1, "P006", 5);
+        store.cancelPurchase(staff, store.getPurchaseCount() - 1, "P006", "S001", 5, 110.0);
         check("staff can undo their own last purchase (stock back to 20)", store.findProduct("P006").getStock() == 20
                 && store.getPurchaseCount() == purchasesBefore
                 && store.getHistory(owner)[0].getAction().startsWith("Cancelled purchase: 5 x Kopi O"));
         check("the typo's history line is kept", store.getHistory(owner)[1].getAction().indexOf("RM110.00") >= 0);
         try {
-            store.cancelPurchase(staff, 0, store.getPurchases()[0].getProductId(), store.getPurchases()[0].getQuantity());
+            PurchaseRecord first = store.getPurchases()[0];
+            store.cancelPurchase(staff, 0, first.getProductId(), first.getSupplierId(), first.getQuantity(), first.getUnitCost());
             check("staff cannot cancel an older purchase", false);
         } catch (PermissionDeniedException e) {
             check("staff cannot cancel an older purchase", store.getPurchaseCount() == purchasesBefore);
         }
         try {
-            store.cancelPurchase(owner, 0, "P999", 1);
+            store.cancelPurchase(owner, 0, "P999", "S001", 1, 1.0);
             check("cancel with the wrong product is refused", false);
         } catch (InvalidInputException e) {
             check("cancel with the wrong product is refused", store.getPurchaseCount() == purchasesBefore);
+        }
+        // Two purchases can look alike (same product and quantity); a different cost must not match.
+        PurchaseRecord last = store.getPurchases()[store.getPurchaseCount() - 1];
+        try {
+            store.cancelPurchase(owner, store.getPurchaseCount() - 1, last.getProductId(), last.getSupplierId(),
+                    last.getQuantity(), last.getUnitCost() + 1);
+            check("cancel with a different cost is refused", false);
+        } catch (InvalidInputException e) {
+            check("cancel with a different cost is refused", store.getPurchaseCount() == purchasesBefore);
         }
         int teh = store.findProduct("P004").getStock();
         store.recordPurchase(owner, "P004", "S002", 3, 12.30);
         store.recordSale(owner, "P004", teh + 3); // sell everything, including the 3 just bought
         try {
-            store.cancelPurchase(owner, store.getPurchaseCount() - 1, "P004", 3);
+            store.cancelPurchase(owner, store.getPurchaseCount() - 1, "P004", "S002", 3, 12.30);
             check("cannot cancel a purchase whose units were sold", false);
         } catch (InsufficientStockException e) {
             check("cannot cancel a purchase whose units were sold", store.findProduct("P004").getStock() == 0);
         }
-        store.cancelSale(owner, store.getSaleCount() - 1, "P004", teh + 3);
+        store.cancelSale(owner, store.getSaleCount() - 1, "P004", teh + 3, store.getSales()[store.getSaleCount() - 1].getDate());
         check("cancelling a sale puts the stock back", store.findProduct("P004").getStock() == teh + 3);
-        store.cancelPurchase(owner, store.getPurchaseCount() - 1, "P004", 3);
+        store.cancelPurchase(owner, store.getPurchaseCount() - 1, "P004", "S002", 3, 12.30);
         check("owner cancels the purchase, stock and count restored", store.findProduct("P004").getStock() == teh
                 && store.getPurchaseCount() == purchasesBefore && store.getSaleCount() == 6);
         try {

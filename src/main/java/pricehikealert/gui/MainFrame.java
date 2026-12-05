@@ -192,10 +192,10 @@ public class MainFrame extends JFrame implements ActionListener {
                 showPage(target);
             }
         } catch (PermissionDeniedException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(), "PermissionDeniedException",
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Owner only (PermissionDeniedException)",
                     JOptionPane.WARNING_MESSAGE);
         } catch (InvalidInputException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(), "InvalidInputException",
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Please check (InvalidInputException)",
                     JOptionPane.WARNING_MESSAGE);
         }
     }

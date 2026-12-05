@@ -417,13 +417,14 @@ public class Store {
     /**
      * Cancels a purchase that was keyed in wrongly: removes the record and takes its units back out of stock.
      * The Owner may cancel any purchase; Staff only the one they have just saved. The record at
-     * {@code index} must still be for this product and quantity, so a record that moved is never removed.
+     * {@code index} must still match product, supplier, quantity and cost, so a record that moved is never removed.
      * The original history line stays, and a "Cancelled purchase" line is added under the user's name.
      */
-    public void cancelPurchase(User user, int index, String productId, int quantity)
+    public void cancelPurchase(User user, int index, String productId, String supplierId, int quantity, double unitCost)
             throws InvalidInputException, InsufficientStockException, PermissionDeniedException, IOException {
         if (index < 0 || index >= purchaseCount || !purchases[index].getProductId().equalsIgnoreCase(productId)
-                || purchases[index].getQuantity() != quantity) {
+                || !purchases[index].getSupplierId().equalsIgnoreCase(supplierId)
+                || purchases[index].getQuantity() != quantity || Math.abs(purchases[index].getUnitCost() - unitCost) > 0.001) {
             throw new InvalidInputException("That purchase was not found. It may already be cancelled.");
         }
         boolean ownLastRecord = index == purchaseCount - 1 && user.getUsername().equals(lastPurchaseBy);
@@ -459,11 +460,14 @@ public class Store {
         }
     }
 
-    /** Cancels a sale that was keyed in wrongly: removes the record and puts its units back in stock. Same rules as cancelPurchase. */
-    public void cancelSale(User user, int index, String productId, int quantity)
+    /**
+     * Cancels a sale that was keyed in wrongly: removes the record and puts its units back in stock.
+     * Same rules as cancelPurchase; the record must still match product, quantity and date.
+     */
+    public void cancelSale(User user, int index, String productId, int quantity, String date)
             throws InvalidInputException, PermissionDeniedException, IOException {
         if (index < 0 || index >= saleCount || !sales[index].getProductId().equalsIgnoreCase(productId)
-                || sales[index].getQuantity() != quantity) {
+                || sales[index].getQuantity() != quantity || !sales[index].getDate().equals(date)) {
             throw new InvalidInputException("That sale was not found. It may already be cancelled.");
         }
         boolean ownLastRecord = index == saleCount - 1 && user.getUsername().equals(lastSaleBy);

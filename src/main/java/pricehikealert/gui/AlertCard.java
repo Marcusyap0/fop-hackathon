@@ -171,7 +171,15 @@ public class AlertCard extends RoundPanel implements ActionListener {
             status.setText("Done. This reply was saved to ai_log.txt.");
             asked = true; // only a real reply turns the button into "Draft again"
         } catch (AIServiceException ex) {
-            results.setVisible(false);
+            // AI is off or failed: show a ready-made message with the same numbers, so there is still something to send
+            try {
+                messageText = app.getAssistant().buildTemplateMessage(alert, app.getMessageLanguage());
+                explainLabel.setText(wrap("AI is off right now, so here is a ready message you can edit."));
+                messageLabel.setText(wrap(messageText));
+                results.setVisible(true);
+            } catch (InvalidInputException ignored) {
+                results.setVisible(false);
+            }
             status.setForeground(Theme.WARNING);
             status.setText(wrap("AIServiceException caught: " + ex.getMessage()
                     + " Alerts, reports and pricing simulation still work without AI."));

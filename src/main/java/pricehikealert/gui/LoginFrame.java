@@ -57,7 +57,7 @@ public class LoginFrame extends JFrame implements ActionListener {
         hero.add(Theme.label("<html><div style='width:230px'>See when supplier price hikes eat your profit.</div></html>",
                 new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 30), Color.WHITE));
         hero.add(Box.createVerticalStrut(14));
-        hero.add(Theme.label("<html><div style='width:230px'>Java checks every delivery cost against the ones before it. "
+        hero.add(Theme.label("<html><div style='width:230px'>Every delivery cost is compared with the ones before it. "
                 + "AI drafts the message to your supplier.</div></html>", Theme.BODY, new Color(255, 255, 255, 220)));
 
         // Right: the login form

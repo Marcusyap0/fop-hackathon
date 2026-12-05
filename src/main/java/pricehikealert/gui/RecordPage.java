@@ -42,7 +42,10 @@ public class RecordPage extends Page {
     private boolean undoIsPurchase;
     private int undoIndex = -1;
     private String undoProductId;
+    private String undoSupplierId;
     private int undoQuantity;
+    private double undoCost;
+    private String undoDate;
     private JLabel info = Theme.label(" ", Theme.SMALL, Theme.SLATE);
     private RoundPanel card = Theme.card();
     private JPanel form = new JPanel(new GridLayout(0, 1, 0, 6));
@@ -93,7 +96,7 @@ public class RecordPage extends Page {
         form.add(Theme.label(" ", Theme.SMALL, Theme.SLATE));
         form.add(saveButton);
         form.add(undoButton);
-        form.add(Theme.label(purchaseMode ? "Java checks the new cost against the last 3 deliveries."
+        form.add(Theme.label(purchaseMode ? "The new cost is compared with the last 3 deliveries."
                 : "Uses the current selling price.", Theme.SMALL, Theme.SLATE));
         saveButton.setText(purchaseMode ? "Save purchase" : "Save sale");
         styleTab(purchaseTab, purchaseMode);
@@ -184,6 +187,8 @@ public class RecordPage extends Page {
         double cost = readDouble(costField, "Unit cost");
         app.getStore().recordPurchase(app.getUser(), productId, supplierId, quantity, cost);
         rememberForUndo(true, app.getStore().getPurchaseCount() - 1, productId, quantity);
+        undoSupplierId = supplierId;
+        undoCost = cost;
 
         Product product = app.getStore().getProduct(productId);
         CostAlert alert = app.getAnalyzer().checkForAlert(product);
@@ -201,6 +206,7 @@ public class RecordPage extends Page {
         int quantity = readInt(quantityField, "Quantity");
         SaleRecord sale = app.getStore().recordSale(app.getUser(), productId, quantity);
         rememberForUndo(false, app.getStore().getSaleCount() - 1, productId, quantity);
+        undoDate = sale.getDate();
         Product product = app.getStore().getProduct(productId);
         showSuccess(String.format("Saved: %d x RM%.2f = RM%.2f. %s stock left: %d.", sale.getQuantity(),
                 sale.getUnitPrice(), sale.getTotal(), product.getName(), product.getStock()));
@@ -217,9 +223,9 @@ public class RecordPage extends Page {
     /** Cancels the record saved last on this page (a typo in the cost, the wrong product...). */
     private void undoLastSave() throws InvalidInputException, InsufficientStockException, PermissionDeniedException, IOException {
         if (undoIsPurchase) {
-            app.getStore().cancelPurchase(app.getUser(), undoIndex, undoProductId, undoQuantity);
+            app.getStore().cancelPurchase(app.getUser(), undoIndex, undoProductId, undoSupplierId, undoQuantity, undoCost);
         } else {
-            app.getStore().cancelSale(app.getUser(), undoIndex, undoProductId, undoQuantity);
+            app.getStore().cancelSale(app.getUser(), undoIndex, undoProductId, undoQuantity, undoDate);
         }
         undoButton.setVisible(false);
         undoIndex = -1;

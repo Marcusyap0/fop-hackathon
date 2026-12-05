@@ -89,6 +89,34 @@ public class NegotiationAssistant {
     }
 
     /**
+     * A ready-made supplier message, used when the AI is off or fails, so the owner is never left with
+     * nothing to send. It is filled in by Java from the alert's numbers (no AI, so it is not written to the AI log).
+     */
+    public String buildTemplateMessage(CostAlert alert, int languageIndex) throws InvalidInputException {
+        if (languageIndex < 0 || languageIndex >= LANGUAGES.length) {
+            throw new InvalidInputException("Please choose a language from 1 to " + LANGUAGES.length + ".");
+        }
+        Supplier supplier = findLatestSupplier(alert.getProduct().getId());
+        String name = (supplier == null) ? "" : " " + supplier.getName();
+        String product = alert.getProduct().getName();
+        String before = String.format("RM%.2f", alert.getPreviousAverageCost());
+        String now = String.format("RM%.2f", alert.getLatestCost());
+        if (languageIndex == 0) {
+            return "Salam" + name + ", harga " + product + " naik dari sekitar " + before + " ke " + now
+                    + " untuk penghantaran terakhir. Kami pelanggan tetap dan mahu terus membeli dengan anda. "
+                    + "Boleh kekalkan atau turunkan sedikit harga ini? Terima kasih.";
+        }
+        if (languageIndex == 1) {
+            return "Hi" + name + ", the price of " + product + " went up from about " + before + " to " + now
+                    + " on the last delivery. We are a regular customer and would like to keep ordering from you. "
+                    + "Could you keep or lower this price a little? Thank you.";
+        }
+        return "Hi" + name + ", the " + product + " price went up from about " + before + " to " + now
+                + " for the last delivery leh. We always order from you and want to continue. "
+                + "Can keep the old price or lower a bit ah? Thanks!";
+    }
+
+    /**
      * Asks the AI about one alert. Returns {explanation, supplierMessage}.
      * Throws AIServiceException if the AI cannot be used; the caller shows a fallback message.
      */

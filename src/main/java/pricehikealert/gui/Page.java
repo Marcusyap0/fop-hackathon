@@ -98,9 +98,42 @@ public abstract class Page extends JPanel implements ActionListener {
     }
 
     /** Shows a caught exception, with its class name so the video can show which one was caught. */
+    /**
+     * Shows a caught exception: a plain title and the message first, and the exception's class name
+     * in small grey text after it (so the custom exceptions are still visible when testing).
+     */
     protected void showError(Exception e) {
         message.setForeground(Theme.ERROR);
-        message.setText(e.getClass().getSimpleName() + ": " + e.getMessage());
+        message.setText("<html><b>" + errorTitle(e) + ":</b> " + escape(e.getMessage())
+                + " <font color='#64748d' size='-2'>" + e.getClass().getSimpleName() + "</font></html>");
+    }
+
+    /** A plain-language title for each exception the app throws. */
+    public static String errorTitle(Exception e) {
+        if (e instanceof pricehikealert.InvalidPriceException) {
+            return "Please check the price";
+        }
+        if (e instanceof pricehikealert.InsufficientStockException) {
+            return "Not enough stock";
+        }
+        if (e instanceof pricehikealert.PermissionDeniedException) {
+            return "Owner only";
+        }
+        if (e instanceof pricehikealert.DuplicateIdException) {
+            return "Already exists";
+        }
+        if (e instanceof pricehikealert.InvalidInputException) {
+            return "Please check what you typed";
+        }
+        if (e instanceof java.io.IOException) {
+            return "Could not save";
+        }
+        return "Something went wrong";
+    }
+
+    /** Makes text safe inside the HTML label (a product name could contain "<"). */
+    private static String escape(String text) {
+        return text == null ? "" : text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     /** Shows a message and repaints it straight away, before a slow task such as the AI call. */

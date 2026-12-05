@@ -43,6 +43,10 @@ function icon(name) {
 // Icon for each owner menu item number in User.ALL_MENU_ITEMS.
 const ITEM_ICONS = { 4: "addbox", 5: "truck", 6: "tag", 7: "sliders", 8: "bell", 9: "file", 10: "calc", 11: "message", 12: "clock" };
 
+// One name per menu item on every screen (sidebar, More list, page title); the rest use Java's menu text.
+const ITEM_LABELS = { 7: "Margin and alert settings", 11: "Ask AI about an alert", 12: "History" };
+const itemLabel = (n) => ITEM_LABELS[n] || data.menu[n - 1];
+
 // Short button labels for NegotiationAssistant.LANGUAGES (same order).
 const SHORT_LANG = ["Malay", "English", "Manglish"];
 
@@ -50,7 +54,7 @@ const SHORT_LANG = ["Malay", "English", "Manglish"];
 const pct = (v) => String(v).replace(/\.0$/, "");
 
 // Message language for every AI request (index into NegotiationAssistant.LANGUAGES), remembered on this device.
-let msgLang = Number(localStorage.getItem("msgLang") || 2);
+let msgLang = Number(localStorage.getItem("msgLang") || 0);   // Malay until the owner picks another
 let selectedAlert = "";   // product ID shown in the detail panel on wide screens
 const aiReplies = {};     // last AI reply per product ID, so it stays when switching alerts
 
@@ -226,7 +230,7 @@ function drawTabs() {
     const item = (n) => {
       const locked = n > data.allowed;
       const on = view === "item-" + n;
-      const text = n === 7 ? "Margin and alert settings" : n === 12 ? "History" : data.menu[n - 1];   // short enough for one line
+      const text = itemLabel(n);
       return `<button class="tab ${on ? "active" : ""} ${locked ? "locked" : ""}" data-item="${n}" type="button">${icon(locked ? "lock" : ITEM_ICONS[n])}<span>${esc(text)}</span></button>`;
     };
     $("tabs").innerHTML = record + tab("home", "Home", "home", active === "home") + tab("stock", "Stock", "box", active === "stock")
@@ -274,6 +278,7 @@ async function resetDemo() {
 
 // Changes page and records it in the address bar so the phone's back button works.
 function go(next) {
+  if ($("toast").classList.contains("error")) $("toast").classList.add("hidden");   // an old error belongs to the old page
   if (next === view) return render();
   view = next;
   history.pushState(null, "", "#" + next);
@@ -307,12 +312,7 @@ async function openItem(n) {
     await api("check", { item: n });
     if (n === 1 || n === 2) return openRecord(n === 1 ? "purchase" : "sale");
     if (n === 3) return go("stock");
-    if (n === 11) {
-      go("home");
-      const first = document.querySelector(".ai-go");
-      if (first) first.scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
-    }
+    if (n === 11) return go("item-8");   // the AI button lives on each alert
     go("item-" + n);
   } catch (e) {
     showError(e);
@@ -345,7 +345,7 @@ function drawOwnerHome() {
       <p class="page-sub">Cost of each product's latest delivery, compared with the three deliveries before it</p></header>
     ${d.alerts > 0 ? `<div class="banner" role="status">${icon("warn")}<div>
       <b>${d.alerts === 1 ? "1 product" : d.alerts + " products"} came in above the earlier average</b>
-      <p>You paid ${esc(d.extraCost)} more on the latest deliveries. Pick a row to see its cost history and draft a message to the supplier</p></div></div>` : ""}
+      <p>Choose a product below to see its cost history and draft a message to the supplier</p></div></div>` : ""}
     <div class="kpis four">
       ${kpi("Extra paid on the latest deliveries", d.extraCost, d.alerts + (d.alerts === 1 ? " product" : " products") + " above the earlier average", "item-8", "key")}
       ${kpi("Price hikes", d.alerts, "rise above " + pct(data.settings.threshold) + "%", "item-8")}
@@ -466,7 +466,8 @@ function alertsSection(headTag) {
   if (count === 0) {
     return head + `<div class="card empty"><b>No price hikes right now</b>Every latest delivery is within ${esc(pct(data.settings.threshold))}% of the ones before it</div>`;
   }
-  if (!data.alerts.some((a) => a.id === selectedAlert)) selectedAlert = data.alerts[0].id;
+  // a computer always shows one detail panel; a phone starts with every row closed
+  if (!data.alerts.some((a) => a.id === selectedAlert)) selectedAlert = isWide() ? data.alerts[0].id : "";
   const chosen = data.alerts.find((a) => a.id === selectedAlert);
   const rows = data.alerts.map((a) => {
     const on = a.id === selectedAlert;
@@ -482,8 +483,11 @@ function alertsSection(headTag) {
 function bindAlerts() {
   bindLanguage();
   document.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
-    selectedAlert = b.dataset.pick;
+    const id = b.dataset.pick;
+    selectedAlert = id === selectedAlert && !isWide() ? "" : id;   // tapping an open row on a phone closes it
     render();
+    const row = document.querySelector(`[data-pick="${CSS.escape(id)}"]`);
+    if (row && selectedAlert && !isWide()) row.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }));
   document.querySelectorAll(".alert-card").forEach((card) => {
     card.querySelector(".ai-go").addEventListener("click", () => askAI(card));
@@ -492,7 +496,13 @@ function bindAlerts() {
 }
 
 function replyHtml(reply) {
-  if (!reply.ok) return `<div class="ai-note"><b>AI is not available right now</b>${esc(reply.fallback)}</div>`;
+  if (!reply.ok) {
+    return `<div class="ai-note"><b>AI is off right now, so here is a ready message you can edit</b>
+      It uses the same numbers. Everything else in the app still works.<small class="code">AIServiceException: ${esc(reply.reason)}</small></div>
+      <div class="msg-head"><p class="ai-label">Message for the supplier</p>
+      <button class="ghost small copy" type="button">${icon("copy")} Copy</button></div>
+      <div class="msg">${esc(reply.message)}</div>`;
+  }
   return `<p class="ai-label">What happened</p><p class="explain">${esc(reply.explain)}</p>
     <div class="msg-head"><p class="ai-label">Message for the supplier</p>
     <button class="ghost small copy" type="button">${icon("copy")} Copy</button></div>
@@ -518,13 +528,13 @@ async function askAI(card) {
   button.disabled = true;
   button.innerHTML = `${icon("message")}<span>Writing in ${esc(SHORT_LANG[msgLang])}...</span>`;
   out.classList.remove("hidden");
-  out.innerHTML = `<div class="ai-note">The AI is reading Java's numbers and writing the message. This takes a few seconds.</div>`;
+  out.innerHTML = `<div class="ai-note">Writing your message to the supplier. This takes a few seconds.</div>`;
   try {
     const reply = await api("ai", { product: card.dataset.id, language: msgLang });
     aiReplies[card.dataset.id] = reply;
     out.innerHTML = replyHtml(reply);
     bindCopy(card);
-    if (reply.ok) toast("ok", "Saved to ai_log.txt");
+    if (reply.ok) toast("ok", "The message is also saved in the AI log.", "Message ready");
   } catch (e) {
     out.classList.add("hidden");
     showError(e);
@@ -592,7 +602,7 @@ function drawMore() {
     const locked = n > data.allowed;
     return `<li><button class="row ${locked ? "locked" : ""}" type="button" data-item="${n}">
       ${icon(locked ? "lock" : ITEM_ICONS[n])}
-      <span class="row-main"><b>${esc(data.menu[n - 1])}</b>${locked ? "<span>Owner only</span>" : ""}</span>
+      <span class="row-main"><b>${esc(itemLabel(n))}</b>${locked ? "<span>Owner only</span>" : ""}</span>
       <span class="chev">${icon("right")}</span></button></li>`;
   };
   $("page").innerHTML = `<header class="page-head"><h1 class="page-title">More</h1>
@@ -635,10 +645,15 @@ function formPage(heading, sub, fields, buttonText, action) {
       const reply = await api(action, Object.fromEntries(new FormData(event.target)));
       $("result").className = "result" + (reply.warning ? " warn" : "");
       $("result").textContent = reply.message;
+      // adding a product or supplier, or changing a price, is done: empty the boxes so it is not saved twice
+      if (["product", "supplier", "price"].includes(action)) event.target.querySelectorAll("input").forEach((i) => { i.value = ""; });
       data = await api("state");
     } catch (e) {
-      $("result").className = "result hidden";
-      showError(e);
+      // the error stays next to the form that caused it
+      $("result").className = "result error";
+      $("result").setAttribute("role", "alert");
+      $("result").innerHTML = `<b>${esc(errorTitle(e))}</b>${esc(e.message || "Something went wrong.")}`
+        + (e.error ? `<small class="code">${esc(e.error)}</small>` : "");
     }
     button.disabled = false;
   });
@@ -656,7 +671,7 @@ const ITEM_PAGES = {
   6: () => formPage("Change selling price", "Only the owner can change prices. The stock page shows cost and margin",
     `<label>Product <select name="product">${productOptions()}</select></label>
      <label>New selling price (RM) <input name="price" inputmode="decimal" autocomplete="off"></label>`, "Save price", "price"),
-  7: () => formPage("Target margin and alert threshold",
+  7: () => formPage(itemLabel(7),
     "Products below the target margin are flagged. A cost rise above the threshold creates a price-hike alert",
     `<label>Target margin (%) <input name="target" inputmode="decimal" value="${esc(data.settings.target)}"></label>
      <label>Alert threshold (%) <input name="threshold" inputmode="decimal" value="${esc(data.settings.threshold)}"></label>`, "Save settings", "settings"),
@@ -673,14 +688,24 @@ const ITEM_PAGES = {
 };
 
 async function drawReport() {
-  subPage("Profit report", "Margin = (selling price - latest cost) / selling price. \"!\" marks products below target",
+  subPage("Profit report", "Margin = (selling price - latest cost) / selling price. Target margin " + pct(data.settings.target) + "%",
     `<div class="actions"><button class="secondary" type="button" id="save">${icon("file")} Save reports to file</button></div>
-     <pre class="report" id="rep">Loading...</pre><pre class="report" id="rep2"></pre>`);
+     <p class="group-title" id="repSummary">Loading...</p><ul class="list" id="repRows"></ul>
+     <details class="text-version"><summary>Text version (what is saved to the file)</summary>
+     <pre class="report" id="rep"></pre><pre class="report" id="rep2"></pre></details>`);
   $("save").addEventListener("click", async () => {
     try { toast("ok", (await api("save-reports")).message); } catch (e) { showError(e); }
   });
   try {
     const reply = await api("report");
+    if (!$("repRows")) return;
+    $("repSummary").textContent = `${reply.below} of ${reply.rows.length} products are below the target margin`;
+    // row: ID, name, price, cost, margin, sold, revenue, below ("yes"/"no"), all formatted by Java
+    $("repRows").innerHTML = reply.rows.map((r) => `<li class="row"><div class="row-main"><b>${esc(r[1])}</b>
+      <span class="num">${esc(r[0])} · sells at RM${esc(r[2])} · cost ${r[3] === "-" ? "not bought yet" : "RM" + esc(r[3])}</span></div>
+      <div class="row-side"><span class="num ${r[7] === "yes" ? "low" : ""}">${esc(r[4])}</span>
+      <span class="status ${r[7] === "yes" ? "warn-text" : "ok"}">${r[7] === "yes" ? "Below target" : "On target"}</span>
+      <span class="num muted">${esc(r[5])} sold · RM${esc(r[6])}</span></div></li>`).join("");
     $("rep").textContent = reply.profit;
     $("rep2").textContent = reply.alerts;
   } catch (e) {
@@ -701,7 +726,8 @@ async function drawHistory() {
       : `<li class="empty"><b>No purchases or sales yet</b>Recorded deliveries and sales appear here</li>`;
     $("recent").querySelectorAll("[data-cancel]").forEach((b) => b.addEventListener("click", () => {
       const r = reply.records[Number(b.dataset.cancel)];
-      confirmThen(b, "Tap again to cancel", () => cancelRecord({ kind: r.kind, index: r.index, product: r.product, quantity: r.quantity }));
+      const { text, ...record } = r; // everything Java sent except the display text
+      confirmThen(b, "Tap again to cancel", () => cancelRecord(record));
     }));
     $("hist").innerHTML = reply.history.length ? reply.history.map((h) => `<li class="row"><div class="row-main">
       <b>${esc(h.action)}</b><span><span class="num">${esc(h.time)}</span> · ${esc(h.user)}</span></div></li>`).join("")
@@ -715,15 +741,31 @@ async function drawHistory() {
 
 let sheetMode = "purchase";
 
+let sheetOpener = null;   // the button that opened the sheet gets focus back when it closes
+
 function openRecord(mode) {
   sheetMode = mode;
+  sheetOpener = document.activeElement;
   $("sheet").classList.remove("hidden");
   drawSheet();
+  $("recProduct").focus();
 }
 
 function closeSheet() {
+  if ($("sheet").classList.contains("hidden")) return;
   $("sheet").classList.add("hidden");
+  if (sheetOpener && document.contains(sheetOpener)) sheetOpener.focus();
 }
+
+// While the sheet is open, Tab and Shift+Tab move only between its own controls.
+$("sheet").addEventListener("keydown", (e) => {
+  if (e.key !== "Tab") return;
+  const items = [...$("sheetPanel").querySelectorAll("button, select, input")].filter((el) => !el.disabled);
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 
 $("sheet").querySelector("[data-close]").addEventListener("click", closeSheet);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
@@ -733,9 +775,9 @@ function drawSheet(keepProduct) {
   $("sheetPanel").innerHTML = `
     <div class="sheet-head"><h2 id="sheetTitle">Record</h2>
       <button class="icon-btn" type="button" id="sheetClose" aria-label="Close">${icon("close")}</button></div>
-    <div class="seg full" role="tablist" aria-label="Record type">
-      <button type="button" role="tab" aria-selected="${buy}" data-mode="purchase">Purchase (stock in)</button>
-      <button type="button" role="tab" aria-selected="${!buy}" data-mode="sale">Sale (stock out)</button>
+    <div class="seg full" role="radiogroup" aria-label="Record type">
+      <button type="button" role="radio" aria-checked="${buy}" data-mode="purchase">Purchase (stock in)</button>
+      <button type="button" role="radio" aria-checked="${!buy}" data-mode="sale">Sale (stock out)</button>
     </div>
     <form id="recordForm">
       <label>Product <select name="product" id="recProduct">${productOptions()}</select></label>
@@ -745,7 +787,7 @@ function drawSheet(keepProduct) {
       ${buy ? `<label>Unit cost (RM) <input name="cost" inputmode="decimal" placeholder="e.g. 12.50" autocomplete="off"></label>` : ""}
       <p class="sheet-error hidden" id="recError" role="alert"></p>
       <button class="primary wide" type="submit">${buy ? "Save purchase" : "Save sale"}</button>
-      <p class="hint">${buy ? "Java checks the new cost against the last 3 deliveries and warns you about a price hike."
+      <p class="hint">${buy ? "We compare the new cost with the last 3 deliveries and warn you about a price hike."
         : "Uses the current selling price. You cannot sell more than you have."}</p>
     </form>`;
   if (keepProduct) $("recProduct").value = keepProduct;
@@ -759,6 +801,7 @@ function drawSheet(keepProduct) {
   $("sheetPanel").querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
     sheetMode = b.dataset.mode;
     drawSheet($("recProduct").value);
+    $("sheetPanel").querySelector(`[data-mode="${sheetMode}"]`).focus();
   }));
   $("recordForm").addEventListener("submit", async (event) => {
     event.preventDefault();
