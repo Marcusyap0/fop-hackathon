@@ -1,0 +1,69 @@
+/* Look "nova" (after the Figma kit "POSNova"): airy and very round, blue pills, soft light-blue hero. */
+:root {
+  --bg: #f4f5f9; --card: #fff; --raised: #f5f7fb; --line: #edf0f5; --line-strong: #d8dde7;
+  --text: #171c26; --text-2: #3d4554; --muted: #7b8394;
+  --primary: #3b82f6; --primary-hover: #2f6fe0; --accent: #3b82f6;
+  --shadow: 0 2px 10px rgba(30, 50, 90, .05); --card-radius: 20px;
+  --hero-bg: linear-gradient(135deg, #e8f0ff 0%, #ffffff 70%); --hero-fg: var(--text); --hero-sub: var(--muted); --hero-note: var(--text-2);
+  --hero-arrow: #3b82f6; --hero-shadow: var(--shadow); --hero-radius: 24px; --cta-bg: #3b82f6; --cta-radius: 999px; --hero-line-opacity: .6;
+  --hero-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 90'%3E%3Cpath d='M0 80 50 60 80 70 120 35 180 10' stroke='%233b82f6' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.top { background: #fff; color: var(--text); border-bottom: 1px solid var(--line); }
+.who b { color: var(--text); } .who { color: var(--muted); }
+.top .icon-btn { color: var(--muted); border-radius: 999px; } .top .icon-btn:hover { background: var(--raised); }
+.primary, .secondary, .ghost, .danger { border-radius: 999px; }
+.primary, .secondary { background: var(--primary); box-shadow: 0 4px 12px rgba(59, 130, 246, .25); }
+.primary:hover, .secondary:hover { background: var(--primary-hover); }
+input, select { border-radius: 14px; }
+.card, .table, .list, .kpis { border-radius: 20px; }
+.seg { border-radius: 999px; background: #eceff5; border-color: transparent; }
+.seg button { border-radius: 999px; }
+.seg button[aria-checked="true"], .seg button[aria-selected="true"] { background: var(--primary); color: #fff; box-shadow: none; }
+.badge { border-radius: 999px; }
+.tab.active { color: var(--primary); }
+.tab-record svg.i { color: var(--primary); }
+@media (min-width: 1024px) {
+  .tabs { background: #fff; border-right: 1px solid var(--line); }
+  .tab { min-height: 42px; border-radius: 999px; padding: 0 10px; font-size: 13.5px; }
+  .tab.active { background: var(--primary); color: #fff; box-shadow: 0 4px 12px rgba(59, 130, 246, .25); }
+  .tab.active svg.i { color: #fff; }
+  .tab-record { background: #171c26; box-shadow: none; border-radius: 999px; }
+  .tab-record svg.i { color: #fff; }
+}
+.page-title { font-size: 26px; font-weight: 600; }
+.trow.on { background: #eef4ff; }
+.section .count { background: #e8f0ff; color: var(--primary); border-radius: 999px; }
+.kpi-icon { border-radius: 999px; }
+.kpi-icon.blue, .kpi-icon.orange, .kpi-icon.red { background: #e8f0ff; color: var(--primary); }
+
+/* ---- layout: POSNova ---- */
+.nv-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.nv-head .page-sub b { color: var(--text); }
+.nv-chips { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 6px; margin: 0 -2px 12px; }
+.nv-chips button { flex: none; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 16px 6px 6px; border: 1px solid var(--line); border-radius: 999px; background: #fff; text-align: left; }
+.nv-chips button[aria-checked="true"] { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.nv-chip-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; background: #eef3fb; color: var(--text-2); }
+.nv-chips button[aria-checked="true"] .nv-chip-icon { background: var(--primary); color: #fff; }
+.nv-chips b { display: block; font-size: 14px; font-weight: 600; }
+.nv-chips small { display: block; font-size: 12px; color: var(--muted); }
+.nv-layout { display: grid; gap: 16px; }
+.nv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; }
+.nv-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; border: 1px solid transparent; border-radius: 20px; background: #fff; box-shadow: var(--shadow); text-align: left; transition: transform .15s var(--ease), box-shadow .15s var(--ease); }
+.nv-card:hover { transform: translateY(-2px); }
+.nv-card.on { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary), var(--shadow); }
+.nv-card .av { width: 100%; height: 72px; border-radius: 14px; font-size: 26px; margin-bottom: 4px; }
+.nv-card b { font-weight: 600; line-height: 1.3; }
+.nv-price { color: var(--primary); font-weight: 650; }
+.nv-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.nv-tag { padding: 1px 8px; border-radius: 999px; background: var(--raised); font-size: 12px; color: var(--text-2); }
+.nv-tag.red { background: #fdecef; color: #b4233c; }
+.nv-panel { scroll-margin-top: 72px; }
+.nv-product header { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.nv-product h3 { font-size: 16px; font-weight: 650; }
+.nv-product header p { font-size: 13px; color: var(--muted); }
+.nv-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+@media (min-width: 700px) { .nv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1024px) {
+  .nv-layout { grid-template-columns: minmax(0, 1fr) minmax(360px, 420px); align-items: start; }
+  .nv-panel { position: sticky; top: 80px; }
+}

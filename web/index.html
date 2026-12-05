@@ -9,7 +9,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=polaris10">
+  <link rel="stylesheet" href="style.css?v=polaris11">
+  <script>
+    // Style preview: ?look=supermart (or dreams, nova, untitled, fintech) adds one colour layer on top; it is remembered in this tab.
+    (function () {
+      var looks = ["supermart", "dreams", "nova", "untitled", "fintech"];
+      var asked = new URLSearchParams(location.search).get("look");
+      if (asked !== null) sessionStorage.setItem("look", asked);
+      var look = sessionStorage.getItem("look");
+      if (looks.indexOf(look) >= 0) document.write('<link rel="stylesheet" href="looks/' + look + '.css?v=1">');
+    })();
+  </script>
 </head>
 <body>
   <!-- Login: username and password form; on a computer a preview of the home screen -->
@@ -56,6 +66,6 @@
   </div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script src="app.js?v=polaris10"></script>
+  <script src="app.js?v=polaris11"></script>
 </body>
 </html>

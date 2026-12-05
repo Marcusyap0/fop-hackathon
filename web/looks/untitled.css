@@ -1,0 +1,74 @@
+/* Look "untitled" (after the Figma "Inventory Management Dashboard", Untitled UI style): white, thin grey borders, purple accent, calm. */
+:root {
+  --bg: #fcfcfd; --card: #fff; --raised: #f9fafb; --line: #eaecf0; --line-strong: #d0d5dd;
+  --text: #101828; --text-2: #344054; --muted: #667085;
+  --primary: #6941c6; --primary-hover: #53389e; --accent: #7f56d9;
+  --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 0 0 1px #eaecf0; --card-radius: 12px;
+  --hero-bg: #fff; --hero-fg: var(--text); --hero-sub: var(--muted); --hero-note: var(--text-2); --hero-arrow: #12b76a;
+  --hero-shadow: 0 1px 2px rgba(16, 24, 40, .05); --hero-border: 1px solid #eaecf0; --hero-radius: 12px; --cta-bg: #6941c6; --cta-radius: 8px; --hero-line-opacity: .7;
+  --hero-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 90'%3E%3Cpath d='M0 70 30 62 60 66 90 55 120 58 150 45 180 40' stroke='%239e77ed' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.top { background: #fff; color: var(--text); border-bottom: 1px solid var(--line); }
+.who b { color: var(--text); } .who { color: var(--muted); }
+.top .icon-btn { color: var(--muted); } .top .icon-btn:hover { background: var(--raised); }
+.primary, .secondary { background: var(--primary); box-shadow: 0 1px 2px rgba(16, 24, 40, .05); border-radius: 8px; }
+.primary:hover, .secondary:hover { background: var(--primary-hover); }
+.ghost { box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 0 0 1px #d0d5dd; }
+input:focus, select:focus { border-color: #d6bbfb; box-shadow: 0 0 0 4px #f4ebff; }
+.tab.active { color: var(--primary); }
+.tab-record svg.i { color: var(--primary); }
+@media (min-width: 1024px) {
+  .tabs { background: #fff; border-right: 1px solid var(--line); }
+  .tab { color: var(--text-2); font-weight: 600; }
+  .tab.active { background: var(--raised); color: var(--text); box-shadow: none; }
+  .tab.active svg.i { color: var(--text); }
+  .tab-record { background: var(--primary); box-shadow: none; color: #fff; }
+  .tab-record svg.i { color: #fff; }
+}
+.page-title { font-size: 26px; font-weight: 600; letter-spacing: -.01em; }
+.trow.on { background: #f9f5ff; }
+.section .count { background: #f9f5ff; color: #6941c6; border-radius: 999px; }
+.stat-cards .kpi-value { font-size: 30px; font-weight: 600; }
+.kpi-icon { background: #fff !important; color: #344054 !important; box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 0 0 1px #eaecf0; border-radius: 8px; }
+.hero-value { font-weight: 600; }
+.tab-reset, .tab-reset svg.i { color: var(--negative) !important; }
+
+/* ---- layout: Untitled UI ---- */
+.ut-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; margin-bottom: 20px; }
+.ut-actions { display: flex; gap: 8px; }
+.ut-tabs { display: flex; gap: 4px; overflow-x: auto; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
+.ut-tabs button { flex: none; min-height: 44px; padding: 0 4px; margin-right: 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-weight: 600; }
+.ut-tabs button.on { color: #6941c6; border-bottom-color: #6941c6; }
+.ut-chart { display: grid; gap: 20px; padding: 20px; }
+.ut-label { font-size: 14px; color: var(--muted); font-weight: 500; }
+.ut-big { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 18px; }
+.ut-big b { font-size: 34px; font-weight: 600; letter-spacing: -.02em; }
+.ut-delta { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; border-radius: 999px; background: #fef3f2; color: #b42318; font-size: 13px; font-weight: 500; }
+.ut-delta svg.i { width: 14px; height: 14px; }
+.ut-bar { display: grid; grid-template-columns: minmax(90px, 140px) minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 6px 0; font-size: 13.5px; }
+.ut-bar-name { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ut-bar-track { height: 10px; border-radius: 999px; background: #f4ebff; overflow: hidden; }
+.ut-bar-track span { display: block; height: 100%; border-radius: 999px; background: #9e77ed; }
+.ut-side { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ut-side button { display: flex; flex-direction: column; gap: 2px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; text-align: left; }
+.ut-side button:hover { background: var(--raised); }
+.ut-side small { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+.ut-side b { font-size: 24px; font-weight: 600; }
+.ut-table { margin-top: 20px; padding: 0; overflow: hidden; }
+.ut-table header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; }
+.ut-table h3 { font-size: 16px; font-weight: 600; }
+.ut-table .count { margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: #f9f5ff; color: #6941c6; font-size: 12px; font-weight: 500; }
+.ut-row { display: grid; grid-template-columns: minmax(0, 1fr) 56px 64px; gap: 12px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--line); font-size: 14px; }
+.ut-row > span:nth-child(4) { display: none; }
+.ut-th { padding-top: 10px; padding-bottom: 10px; background: var(--raised); font-size: 12px; font-weight: 500; color: var(--muted); }
+.ut-prod { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ut-prod b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ut-prod small { color: var(--muted); font-size: 13px; }
+.ut-prod .av { border-radius: 999px; width: 36px; height: 36px; }
+@media (min-width: 1024px) {
+  .ut-chart { grid-template-columns: minmax(0, 1fr) 220px; padding: 24px; }
+  .ut-side { grid-template-columns: 1fr; }
+  .ut-row { grid-template-columns: minmax(0, 1fr) 100px 100px 180px; padding: 14px 24px; }
+  .ut-row > span:nth-child(4) { display: block; }
+  .ut-table header { padding: 20px 24px; }
+}

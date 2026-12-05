@@ -1,0 +1,62 @@
+/* Look "supermart" (after the Figma kit "Dashboard Supermarket"): bright blue on white, label-first stat cards with a blue icon on the right. */
+:root {
+  --bg: #f2f3f7; --card: #fff; --raised: #f6f8fc; --line: #e9ebf0; --line-strong: #d3d7df;
+  --text: #1e2228; --text-2: #3f4550; --muted: #7a808b;
+  --primary: #0b6bff; --primary-hover: #0057e0; --accent: #0b6bff;
+  --shadow: 0 1px 3px rgba(20, 30, 60, .06); --card-radius: 14px;
+  --hero-bg: #fff; --hero-fg: var(--text); --hero-sub: var(--muted); --hero-note: var(--text-2); --hero-arrow: #0b6bff;
+  --hero-shadow: var(--shadow); --hero-radius: 14px; --cta-bg: #0b6bff; --hero-line-opacity: .5;
+  --hero-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 90'%3E%3Cpath d='M0 80 50 60 80 70 120 35 180 10' stroke='%230b6bff' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.top { background: #fff; color: var(--text); border-bottom: 1px solid var(--line); }
+.who b { color: var(--text); } .who { color: var(--muted); }
+.top .icon-btn { color: var(--muted); } .top .icon-btn:hover { background: var(--raised); }
+.primary, .secondary { background: var(--primary); box-shadow: none; border-radius: 10px; }
+.primary:hover, .secondary:hover { background: var(--primary-hover); }
+.card, .table, .list, .kpis { border-radius: 14px; }
+.tab.active { color: var(--primary); }
+.tab-record svg.i { color: var(--primary); }
+@media (min-width: 1024px) {
+  .tabs { background: #fff; border-right: 1px solid var(--line); }
+  .tab { min-height: 44px; border-radius: 12px; }
+  .tab.active { background: #e7f0ff; color: var(--primary); box-shadow: none; }
+  .tab.active svg.i { color: var(--primary); }
+  .tab-record { background: var(--primary); box-shadow: none; border-radius: 12px; }
+  .tab-record svg.i { color: #fff; }
+}
+.page-title { font-size: 24px; color: #4a4f57; }
+.trow.on { background: #eef4ff; }
+.seg button[aria-checked="true"], .seg button[aria-selected="true"] { color: var(--primary); font-weight: 600; }
+.section .count { background: #e7f0ff; color: var(--primary); }
+/* stat cards: label, number, icon top-right */
+.stat-cards .kpi { position: relative; padding-right: 48px; }
+.stat-cards .kpi-icon { position: absolute; top: 14px; right: 12px; margin: 0; background: none !important; color: var(--primary) !important; }
+.stat-cards .kpi-icon svg.i { width: 24px; height: 24px; stroke-width: 2; }
+.stat-cards .kpi-value { order: 0; }
+.stat-cards .kpi-label { order: -1; color: var(--muted); }
+.stat-cards .kpi-value.bad { color: #e5484d; }
+
+/* ---- layout: SuperMart ---- */
+.sm-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.sm-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sm-kpi { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 16px; padding-right: 48px; text-align: left; border: 0; border-radius: 14px; background: #fff; box-shadow: var(--shadow); }
+.sm-kpi:hover { box-shadow: 0 0 0 1px #cfe0ff, var(--shadow); }
+.sm-kpi-label { font-size: 13px; color: var(--muted); }
+.sm-kpi-row b { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sm-kpi-row small { font-size: 12px; color: var(--muted); }
+.sm-kpi-icon { position: absolute; top: 16px; right: 14px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; background: var(--primary); color: #fff; }
+.sm-kpi-icon svg.i { width: 16px; height: 16px; stroke-width: 2; }
+.sm-grid, .sm-grid2 { display: grid; gap: 12px; margin-top: 12px; }
+.sm-main { padding-top: 4px; }
+.sm-tabs { display: flex; gap: 20px; overflow-x: auto; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.sm-tabs button { flex: none; min-height: 44px; padding: 0 2px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font-weight: 500; }
+.sm-tabs button[aria-selected="true"] { color: var(--text); font-weight: 650; border-bottom-color: var(--primary); }
+.sm-main .alert-card header { display: none; }
+.sm-side h3, .sm-grid2 h3 { font-size: 15px; font-weight: 650; margin-bottom: 6px; }
+@media (min-width: 1024px) {
+  .sm-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .sm-kpi { padding: 20px 56px 20px 22px; }
+  .sm-kpi-row b { font-size: 28px; }
+  .sm-grid { grid-template-columns: minmax(0, 2.2fr) minmax(260px, 1fr); gap: 16px; margin-top: 16px; align-items: start; }
+  .sm-grid2 { grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+}

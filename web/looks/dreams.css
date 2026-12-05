@@ -1,0 +1,78 @@
+/* Look "dreams" (after the Figma kit "DreamsPOS"): warm orange, solid coloured figure tiles (orange, navy, teal, blue). */
+:root {
+  --bg: #f7f7f8; --card: #fff; --raised: #fafafa; --line: #ececef; --line-strong: #dadade;
+  --text: #212b36; --text-2: #46505b; --muted: #6b7280;
+  --primary: #e8650c; --primary-hover: #cf5708; --accent: #e8650c; --navy: #092c4c;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 4px 14px rgba(0, 0, 0, .05); --card-radius: 10px;
+  --hero-bg: linear-gradient(120deg, #fe9f43, #ff7a1a); --hero-sub: #fff3e6; --hero-note: #fff; --hero-arrow: #fff;
+  --hero-shadow: 0 10px 24px rgba(254, 120, 30, .3); --hero-radius: 12px; --cta-bg: #092c4c; --cta-radius: 8px;
+  --hero-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 90'%3E%3Cpath d='M0 80 50 60 80 70 120 35 180 10' stroke='%23ffffff' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.top { background: #fff; color: var(--text); border-bottom: 1px solid var(--line); }
+.who b { color: var(--text); } .who { color: var(--muted); }
+.top .icon-btn { color: var(--muted); } .top .icon-btn:hover { background: var(--raised); }
+.primary, .secondary { background: var(--primary); box-shadow: none; border-radius: 8px; }
+.primary:hover, .secondary:hover { background: var(--primary-hover); }
+.card, .table, .list, .kpis { border-radius: 10px; }
+.tab.active { color: var(--primary); }
+.tab-record svg.i { color: var(--primary); }
+@media (min-width: 1024px) {
+  .tabs { background: #fff; border-right: 1px solid var(--line); }
+  .tab.active { background: #fff1e6; color: #c2530a; box-shadow: none; }
+  .tab.active svg.i { color: var(--primary); }
+  .tab-record { background: var(--primary); box-shadow: none; }
+  .tab-record svg.i { color: #fff; }
+  .nav-title { color: var(--text); }
+}
+.page-title { font-size: 22px; }
+.trow.on { background: #fff4ec; }
+.section .count { background: #fff4ec; color: #c86a12; }
+/* solid coloured tiles */
+.stat-cards .kpi { color: #fff; box-shadow: none; }
+.stat-cards .kpi:nth-child(1) { background: #092c4c; }
+.stat-cards .kpi:nth-child(2) { background: #0e9384; }
+.stat-cards .kpi:nth-child(3) { background: #155eef; }
+.stat-cards button.kpi:hover { filter: brightness(1.08); }
+.stat-cards .kpi:nth-child(1):hover { background: #092c4c; } .stat-cards .kpi:nth-child(2):hover { background: #0e9384; } .stat-cards .kpi:nth-child(3):hover { background: #155eef; }
+.stat-cards .kpi-label, .stat-cards .kpi-note, .stat-cards .kpi-value, .stat-cards .kpi-value.bad { color: #fff; }
+.stat-cards .kpi-note { opacity: .8; }
+.stat-cards .kpi-icon { background: rgba(255, 255, 255, .18) !important; color: #fff !important; }
+
+/* ---- layout: DreamsPOS ---- */
+.dr-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.dr-head .page-sub b { color: var(--primary); }
+.dr-strip { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; padding: 10px 14px; border-radius: 8px; background: #fff4ec; border: 1px solid #ffd9bd; color: #7a3b05; font-size: 13.5px; }
+.dr-strip svg.i { color: #e8650c; }
+.dr-strip b { color: #c2530a; }
+.dr-link { border: 0; background: none; padding: 0; color: #c2530a; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; min-height: 24px; }
+.dr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dr-tile { display: flex; gap: 12px; align-items: center; padding: 16px; border: 0; border-radius: 10px; color: #fff; text-align: left; transition: filter .15s; }
+.dr-tile:hover { filter: brightness(1.07); }
+.dr-tile small { display: block; font-size: 12.5px; opacity: .9; }
+.dr-tile b { display: block; margin-top: 2px; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dr-tile-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 8px; background: #fff; }
+.t-orange { background: #e8650c; } .t-orange .dr-tile-icon { color: #e8650c; }
+.t-navy { background: #092c4c; } .t-navy .dr-tile-icon { color: #092c4c; }
+.t-teal { background: #0e9384; } .t-teal .dr-tile-icon { color: #0e9384; }
+.t-blue { background: #155eef; } .t-blue .dr-tile-icon { color: #155eef; }
+.dr-minis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.dr-mini { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; padding: 14px 16px 10px; border: 0; border-radius: 10px; background: #fff; box-shadow: var(--shadow); text-align: left; }
+.dr-mini b { display: block; font-size: 18px; font-weight: 700; }
+.dr-mini small { display: block; font-size: 12.5px; color: var(--muted); }
+.dr-mini-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 8px; }
+.dr-mini-foot { grid-column: 1 / -1; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12.5px; font-weight: 600; color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }
+.c1 { background: #e5f7f4; color: #0e9384; } .c2 { background: #fff1e6; color: #e8650c; } .c3 { background: #fdecef; color: #c70a24; } .c4 { background: #eaf0ff; color: #155eef; }
+.dr-cols { display: grid; gap: 12px; margin-top: 16px; }
+.dr-col header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.dr-col h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 650; }
+.dr-h-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; }
+.dr-h-icon svg.i { width: 15px; height: 15px; }
+.warn-num { color: #e8650c; }
+.dr-detail-wrap .section { margin-top: 8px; }
+.dr-detail .alert-card header { display: none; }
+@media (min-width: 1024px) {
+  .dr-tiles, .dr-minis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .dr-tile b { font-size: 22px; }
+  .dr-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+}
+.dr-detail .chart, .dr-detail .chart-legend { max-width: 720px; }
