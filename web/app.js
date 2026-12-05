@@ -45,7 +45,7 @@ const ITEM_ICONS = { 4: "addbox", 5: "truck", 6: "tag", 7: "sliders", 8: "bell",
 
 // One name per menu item on every screen (sidebar, More list, page title); the rest use Java's menu text.
 const ITEM_LABELS = { 7: "Margin and alert settings", 11: "Ask AI about an alert", 12: "History" };
-const NAV_GROUPS = [["Products and suppliers", [4, 5, 6]], ["Price checks", [8, 9, 10]], ["Settings", [7, 12]]];
+const NAV_GROUPS = [["Daily work", [4, 5, 6]], ["Reports", [8, 9, 10, 12]], ["Settings", [7]]];
 const itemLabel = (n) => ITEM_LABELS[n] || data.menu[n - 1];
 
 // Short button labels for NegotiationAssistant.LANGUAGES (same order).
@@ -237,6 +237,7 @@ function drawTabs() {
     $("tabs").innerHTML = record + tab("home", "Home", "home", active === "home") + tab("stock", "Stock", "box", active === "stock")
       + (data.user.owner ? "" : `<p class="nav-title">Owner tools (locked)</p>`)
       + NAV_GROUPS.map((g) => `<p class="nav-title">${g[0]}</p>` + g[1].map(item).join("")).join("")
+      // reset lives under Settings, away from everyday buttons; it still needs a second tap
       + (data.user.owner ? `<button class="tab tab-reset" id="navReset" type="button">${icon("reset")}<span>Reset demo data</span></button>` : "");
     $("tabs").querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", () => openItem(Number(b.dataset.item))));
     if (data.user.owner) $("navReset").addEventListener("click", (e) => confirmReset(e.currentTarget));
@@ -360,15 +361,17 @@ function drawOwnerHome() {
 // ---------- owner home (DreamsPOS style): coloured figure tiles, three short lists, the chosen hike's detail ----------
 // It only arranges what Java already worked out; the price-hike detail and AI flow are the shared alertCard.
 
-// A short list inside a card: name, a line under it, a value on the right.
-function miniList(items, sub, side, empty) {
+// A short list inside a card: name, a line under it, a value on the right, and what to do about it.
+function miniList(items, sub, side, action, empty) {
   if (!items.length) return `<p class="mini-empty">${esc(empty)}</p>`;
   return `<ul class="mini">${items.map((p) => `<li><span class="mini-main"><b>${esc(p.name)}</b><small>${sub(p)}</small></span>
-    <span class="mini-side">${side(p)}</span></li>`).join("")}</ul>`;
+    <span class="mini-side">${side(p)}</span>${action(p)}</li>`).join("")}</ul>`;
 }
 
 const lowProducts = () => data.products.filter((p) => p.low);
-const belowProducts = () => data.products.filter((p) => p.below);
+// Java sends the below-target IDs already sorted, the furthest below first
+const belowProducts = () => (data.belowOrder || []).map((id) => data.products.find((p) => p.id === id)).filter(Boolean);
+const priceBtn = (id, text) => `<button class="dr-link" type="button" data-price="${esc(id)}">${text}</button>`;
 
 function homeDreams() {
   const d = data.dashboard;
@@ -376,44 +379,41 @@ function homeDreams() {
   if (!data.alerts.some((a) => a.id === selectedAlert)) selectedAlert = isWide() && data.alerts.length ? data.alerts[0].id : "";
   const chosen = data.alerts.find((a) => a.id === selectedAlert);
   const detail = chosen ? `<section class="dr-detail-wrap"><div class="section"><h2>${esc(chosen.product)}</h2>${languageSeg()}</div><div class="card dr-detail">${alertCard(chosen)}</div></section>` : "";
-  const tile = (cls, label, value, target, ic) => `<button class="dr-tile ${cls}" type="button" data-go="${target}">
-      <span class="dr-tile-icon">${icon(ic)}</span><span class="dr-tile-text"><small>${esc(label)}</small><b class="kpi-value">${esc(value)}</b></span><span class="dr-tile-go">${icon("right")}</span></button>`;
-  const mini = (label, value, ic, cls, target, foot = "View all") => `<button class="dr-mini" type="button" data-go="${target}"><span><b class="num">${esc(value)}</b><small>${esc(label)}</small></span>
-      <span class="dr-mini-icon ${cls}">${icon(ic)}</span><span class="dr-mini-foot">${foot}</span></button>`;
+  const tile = (cls, label, value, note, target, ic) => `<button class="dr-tile ${cls}" type="button" data-go="${target}">
+      <span class="dr-tile-top"><small>${esc(label)}</small><span class="dr-tile-icon">${icon(ic)}</span></span>
+      <b class="kpi-value">${esc(value)}</b><span class="dr-tile-note">${esc(note)}<span class="dr-tile-go">${icon("right")}</span></span></button>`;
+  const hikes = d.alerts === 1 ? "1 hiked product" : d.alerts + " hiked products";
   return `<header class="dr-head"><div><h1 class="page-title">Welcome, ${esc(data.user.name)}</h1>
-      <p class="page-sub">You have <b>${d.alerts} price ${d.alerts === 1 ? "hike" : "hikes"}</b> to check today</p></div>
-      <button class="primary" type="button" data-rec="purchase">${icon("plus")} Record purchase</button></header>
-    ${low.length ? `<div class="dr-strip" role="status">${icon("warn")}<span>Your product <b>${esc(low[0].name)}</b> is running low, only ${low[0].stock} left.
-      <button class="dr-link" type="button" data-rec="purchase">Record a purchase</button></span></div>` : ""}
+      <p class="page-sub">You have <b>${d.alerts} price ${d.alerts === 1 ? "hike" : "hikes"}</b> to check today</p></div></header>
     <div class="dr-tiles">
-      ${tile("t-orange", "Extra paid on latest deliveries", d.extraCost, "item-8", "up")}
-      ${tile("t-navy", "Price hikes", d.alerts, "item-8", "bell")}
-      ${tile("t-teal", "Below target margin", d.belowTarget, "stock", "tag")}
-      ${tile("t-blue", "Low stock", d.lowStock, "stock", "box")}
+      ${tile("t-anchor", "Extra paid", d.extraCost, "on the latest delivery of " + hikes, "item-8", "up")}
+      ${tile("t-danger", "Price hikes", d.alerts, "cost up more than " + pct(data.settings.threshold) + "%", "item-8", "bell")}
+      ${tile("t-danger", "Below target margin", d.belowTarget, "under " + pct(data.settings.target) + "% margin", "stock", "tag")}
+      ${tile("t-warn", "Low stock", d.lowStock, d.lowLevel + " units or fewer", "stock", "box")}
     </div>
-    <div class="dr-minis">
-      ${mini("Products", d.products, "grid", "c1", "stock")}
-      ${mini("Units in stock", d.totalStock, "box", "c2", "stock")}
-      ${mini("Target margin", pct(data.settings.target) + "%", "sliders", "c3", "item-7", "Edit")}
-      ${mini("Alert threshold", pct(data.settings.threshold) + "%", "bell", "c4", "item-7", "Edit")}
-    </div>
+    <p class="dr-facts"><span><b class="num">${d.products}</b> products</span><span><b class="num">${d.totalStock}</b> units in stock</span>
+      <span>Target margin <b class="num">${esc(pct(data.settings.target))}%</b></span><span>Hike alert above <b class="num">${esc(pct(data.settings.threshold))}%</b></span>
+      <button class="dr-link" type="button" data-go="item-7">Edit settings</button></p>
     <div class="dr-cols">
       <section class="card dr-col"><header><h3><span class="dr-h-icon c1">${icon("up")}</span>Price hikes</h3><button class="dr-link" type="button" data-go="item-8">View all</button></header>
         ${data.alerts.length ? `<ul class="mini">${data.alerts.map((a) => `<li><button class="mini-btn ${a.id === selectedAlert ? "on" : ""}" type="button" data-pick="${esc(a.id)}">
-          <span class="mini-main"><b>${esc(a.product)}</b><small>${esc(a.supplier)} · ${esc(a.extra)} extra</small></span><span class="badge">${esc(a.rise)}</span></button>
-          <button class="dr-link" type="button" data-price="${esc(a.id)}">Adjust price</button></li>`).join("")}</ul>`
+          <span class="mini-main"><b>${esc(a.product)}</b><small>${esc(a.supplier)} · ${esc(a.date)} · ${a.qty} units</small>
+          <small>Avg ${esc(a.before)} &rarr; ${esc(a.latest)} · ${esc(a.extra)} extra</small></span><span class="badge">${esc(a.rise)}</span></button>
+          ${priceBtn(a.id, "Adjust price")}</li>`).join("")}</ul>`
           : `<p class="mini-empty">No price hikes right now</p>`}</section>
       ${isWide() ? "" : detail}
-      <section class="card dr-col"><header><h3><span class="dr-h-icon c2">${icon("warn")}</span>Low stock products</h3><button class="dr-link" type="button" data-go="stock">View all</button></header>
-        ${miniList(low, (p) => "ID: " + esc(p.id), (p) => `<small>In stock</small><b class="num warn-num">${String(p.stock).padStart(2, "0")}</b>`, "Nothing is running low")}</section>
+      <section class="card dr-col"><header><h3><span class="dr-h-icon c2">${icon("warn")}</span>Low stock</h3><button class="dr-link" type="button" data-go="stock">View all</button></header>
+        ${miniList(low, (p) => "ID " + esc(p.id), (p) => `<span class="badge amber">${p.stock} left</span>`,
+          (p) => `<button class="dr-link" type="button" data-rec="purchase" data-product="${esc(p.id)}">Record purchase</button>`, "Nothing is running low")}</section>
       <section class="card dr-col"><header><h3><span class="dr-h-icon c3">${icon("tag")}</span>Below target margin</h3><button class="dr-link" type="button" data-go="stock">View all</button></header>
-        ${miniList(belowProducts(), (p) => `sells at RM${esc(p.price)}`, (p) => `<small>Margin</small><b class="num bad">${esc(p.margin)}</b>`, "Every product is on target")}</section>
+        ${miniList(belowProducts(), (p) => `${esc(p.gap)} pts below target · sell at ${esc(p.fix)} to reach ${esc(pct(data.settings.target))}%`,
+          (p) => `<span class="badge">${esc(p.margin)}</span>`, (p) => priceBtn(p.id, "Change price"), "Every product is on target")}</section>
     </div>
     ${isWide() ? detail : ""}`;
 }
 
 function bindRecordButtons() {
-  document.querySelectorAll("[data-rec]").forEach((b) => b.addEventListener("click", () => openRecord(b.dataset.rec)));
+  document.querySelectorAll("[data-rec]").forEach((b) => b.addEventListener("click", () => openRecord(b.dataset.rec, b.dataset.product)));
   document.querySelectorAll("[data-price]").forEach((b) => b.addEventListener("click", () => {
     pricePick = b.dataset.price;   // the price form opens with this product chosen
     openItem(6);
@@ -806,11 +806,11 @@ let sheetMode = "purchase";
 
 let sheetOpener = null;   // the button that opened the sheet gets focus back when it closes
 
-function openRecord(mode) {
+function openRecord(mode, product) {
   sheetMode = mode;
   sheetOpener = document.activeElement;
   $("sheet").classList.remove("hidden");
-  drawSheet();
+  drawSheet(product);
   $("recProduct").focus();
 }
 

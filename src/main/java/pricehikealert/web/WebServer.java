@@ -356,6 +356,10 @@ public class WebServer implements HttpHandler {
                 }
                 json = json + ",\"cost\":" + quote(cost) + ",\"margin\":" + quote(margin)
                         + ",\"status\":" + quote(analyzer.getStatus(p)) + ",\"below\":" + isBelow(p);
+                if (isBelow(p)) {
+                    json = json + ",\"gap\":" + quote(String.format("%.1f", marginGap(p)))
+                            + ",\"fix\":" + quote(fixPrice(p));
+                }
             }
             json = json + "}";
         }
@@ -382,8 +386,55 @@ public class WebServer implements HttpHandler {
             json = json + ",\"settings\":{\"target\":" + quote("" + store.getTargetMarginPercent())
                     + ",\"threshold\":" + quote("" + store.getAlertThresholdPercent()) + "}";
             json = json + ",\"alerts\":" + alertsJson();
+            json = json + ",\"belowOrder\":" + belowOrderJson();
         }
         return json + "}";
+    }
+
+    /** Percentage points between the target margin and this product's margin (0 if unknown). */
+    private double marginGap(Product p) {
+        try {
+            return store.getTargetMarginPercent() - analyzer.getMarginPercent(p);
+        } catch (InvalidInputException e) {
+            return 0;
+        }
+    }
+
+    /** The selling price that would bring this product back to the target margin, like "RM25.00". */
+    private String fixPrice(Product p) {
+        try {
+            return String.format("RM%.2f", analyzer.suggestPrice(analyzer.getLatestCost(p.getId()), store.getTargetMarginPercent()));
+        } catch (InvalidPriceException e) {
+            return "-";
+        }
+    }
+
+    /** IDs of the products below the target margin, the furthest below first (selection sort). */
+    private String belowOrderJson() {
+        Product[] below = new Product[store.getProductCount()];
+        int count = 0;
+        for (int i = 0; i < store.getProductCount(); i++) {
+            if (isBelow(store.getProducts()[i])) {
+                below[count] = store.getProducts()[i];
+                count++;
+            }
+        }
+        for (int i = 0; i < count - 1; i++) {
+            int worst = i;
+            for (int j = i + 1; j < count; j++) {
+                if (marginGap(below[j]) > marginGap(below[worst])) {
+                    worst = j;
+                }
+            }
+            Product swap = below[i];
+            below[i] = below[worst];
+            below[worst] = swap;
+        }
+        String json = "[";
+        for (int i = 0; i < count; i++) {
+            json = json + (i > 0 ? "," : "") + quote(below[i].getId());
+        }
+        return json + "]";
     }
 
     /** True if this product sells below the target margin; false if it has no purchase yet. */
@@ -423,6 +474,8 @@ public class WebServer implements HttpHandler {
             json = json + (i > 0 ? "," : "") + "{\"id\":" + quote(a.getProduct().getId())
                     + ",\"extra\":" + quote(String.format("RM%.2f", analyzer.getExtraCost(a)))
                     + ",\"supplier\":" + quote(latestSupplier == null ? "-" : latestSupplier.getName())
+                    + ",\"date\":" + quote(latest == null ? "-" : latest.getDate())
+                    + ",\"qty\":" + (latest == null ? 0 : latest.getQuantity())
                     + ",\"trend\":" + trendJson
                     + ",\"product\":" + quote(a.getProduct().getName())
                     + ",\"before\":" + quote(String.format("RM%.2f", a.getPreviousAverageCost()))
