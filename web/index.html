@@ -3,23 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1a1a1a">
+  <meta name="theme-color" content="#3b2160">
   <title>PriceHikeAlert</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230d253d%22/%3E%3Cpath d=%22M7 22l6-6 4 4 8-10%22 stroke=%22%23f0542d%22 stroke-width=%223.2%22 fill=%22none%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=polaris12">
-  <script>
-    // Style preview: ?look=ringgit (or buku) adds one colour layer on top; it is remembered in this tab.
-    (function () {
-      var looks = ["ringgit", "buku"];
-      var asked = new URLSearchParams(location.search).get("look");
-      if (asked !== null) sessionStorage.setItem("look", asked);
-      var look = sessionStorage.getItem("look");
-      if (looks.indexOf(look) >= 0) document.write('<link rel="stylesheet" href="looks/' + look + '.css?v=1">');
-    })();
-  </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%233b2160%22/%3E%3Cpath d=%22M7 22l6-6 4 4 8-10%22 stroke=%22%23f2a99d%22 stroke-width=%223.2%22 fill=%22none%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=polaris13">
+  <link rel="stylesheet" href="ringgit.css?v=polaris13">
 </head>
 <body>
   <!-- Login: username and password form; on a computer a preview of the home screen -->
@@ -66,6 +54,6 @@
   </div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script src="app.js?v=polaris12"></script>
+  <script src="app.js?v=polaris13"></script>
 </body>
 </html>

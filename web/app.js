@@ -346,33 +346,7 @@ function bindStats() {
 }
 
 function drawOwnerHome() {
-  const layout = HOME_LAYOUTS[sessionStorage.getItem("look")];
-  if (layout) {
-    $("page").innerHTML = layout();
-    bindStats();
-    bindAlerts();
-    bindLayoutExtras();
-    if (!homeCounted) {
-      homeCounted = true;
-      countFigures($("page"));
-    }
-    return;
-  }
-  const d = data.dashboard;
-  const n = data.products.length;
-  $("page").innerHTML = `
-    <header class="page-head"><h1 class="page-title">Overview</h1>
-      <p class="page-sub">Cost of each product's latest delivery, compared with the three deliveries before it</p></header>
-    ${hero("Extra paid on the latest deliveries", d.extraCost,
-      d.alerts > 0 ? `${icon("up")} ${d.alerts === 1 ? "1 product" : d.alerts + " products"} came in above the earlier average. Choose one below to draft a message to the supplier`
-        : "No price hikes right now", d.alerts > 0 ? "item-8" : "", "See price hikes")}
-    <div class="stat-cards">
-      ${kpi("Price hikes", d.alerts, "rise above " + pct(data.settings.threshold) + "%", "item-8", "", "up", "orange")}
-      ${kpi("Below target margin", d.belowTarget, "target " + pct(data.settings.target) + "%, of " + n, "stock", "", "tag", "red")}
-      ${kpi("Low stock", d.lowStock, d.lowLevel + " or fewer left", "stock", d.lowStock > 0 ? "bad" : "", "box", "blue")}
-    </div>
-    ${alertsSection("h2")}
-    ${marginSection()}`;
+  $("page").innerHTML = homeRinggit();
   bindStats();
   bindAlerts();
   if (!homeCounted) {
@@ -381,8 +355,7 @@ function drawOwnerHome() {
   }
 }
 
-// ---------- home layout previews (?look=ringgit | buku): two directions to pick one ----------
-// They only rearrange what Java already worked out; the price-hike detail and AI flow are the same alertCard in both.
+// ---------- owner home (Ringgit Note look): the extra money on a banknote band ----------
 
 // Display only: which banknote colour tags an amount (the largest note that fits). The amount itself comes from Java.
 function noteOf(text) {
@@ -409,42 +382,6 @@ function homeRinggit() {
     </section>
     ${alertsSection("h2")}
     ${marginSection()}`;
-}
-
-// Buku 555: hikes written the way a towkay writes them; old cost struck through, new cost in red, total double-underlined.
-function homeBuku() {
-  const d = data.dashboard;
-  if (!data.alerts.some((a) => a.id === selectedAlert)) selectedAlert = isWide() && data.alerts.length ? data.alerts[0].id : "";
-  const chosen = data.alerts.find((a) => a.id === selectedAlert);
-  const rows = data.alerts.map((a) => {
-    const on = a.id === selectedAlert;
-    return `<button class="bk-row ${on ? "on" : ""}" type="button" aria-expanded="${on}" data-pick="${esc(a.id)}">
-        <span class="bk-prod"><b>${esc(a.product)}</b><small>${esc(a.supplier)}</small></span>
-        <span class="bk-was"><small>was about</small><s class="ink">${esc(a.before)}</s></span>
-        <span class="bk-now"><small>now</small><span class="ink red">${esc(a.latest)}</span></span>
-        <span class="bk-rise">${esc(a.rise)}</span>
-        <span class="bk-extra"><small>extra paid</small><b class="num">${esc(a.extra)}</b></span></button>`
-      + (on && !isWide() ? `<div class="bk-inline">${alertCard(a)}</div>` : "");
-  }).join("");
-  return `<header class="page-head bk-head"><div><h1 class="page-title">Price hikes</h1>
-      <p class="page-sub">Each product's latest delivery, against the three before it</p></div>
-      ${data.alerts.length ? languageSeg() : ""}</header>
-    ${data.alerts.length ? `<section class="bk-sheet">
-      <div class="bk-cols" aria-hidden="true"><span>Product</span><span>Was</span><span>Now</span><span>Rise</span><span>Extra paid</span></div>
-      ${rows}
-      <div class="bk-total"><span>Total extra paid on the latest deliveries</span><b class="num kpi-value">${esc(d.extraCost)}</b></div>
-    </section>` : `<div class="card empty"><b>No price hikes right now</b>Every latest delivery is within ${esc(pct(data.settings.threshold))}% of the ones before it</div>`}
-    ${chosen && isWide() ? `<div class="card detail bk-detail">${alertCard(chosen)}</div>` : ""}
-    <div class="bk-links">
-      <button type="button" data-go="stock"><b class="num">${d.belowTarget}</b> products under your ${esc(pct(data.settings.target))}% target margin ${icon("right")}</button>
-      <button type="button" data-go="stock"><b class="num ${d.lowStock ? "red" : ""}">${d.lowStock}</b> running low (${d.lowLevel} or fewer left) ${icon("right")}</button>
-      <button type="button" data-rec="purchase">${icon("plus")} Record a delivery</button></div>`;
-}
-
-const HOME_LAYOUTS = { ringgit: homeRinggit, buku: homeBuku };
-
-function bindLayoutExtras() {
-  document.querySelectorAll("[data-rec]").forEach((b) => b.addEventListener("click", () => openRecord(b.dataset.rec)));
 }
 
 function drawStaffHome() {
