@@ -1,46 +1,46 @@
-/* Ringgit Note look, layered on style.css: the shop's own money. Deep note-purple shell, a banknote band for the extra money,
+/* Ringgit Note look, layered on style.css: the shop's own money. Deep RM50-teal shell, a banknote band for the extra money,
    note colours only inside money figures (RM100 purple, RM50 teal, RM20 orange, RM10 red, RM5 green, RM1 blue). */
 @font-face { font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("fonts/archivo-latin.woff2") format("woff2"); }
 :root {
   --bg: #eef1ee; --card: #fff; --raised: #f5f7f5; --line: #dfe4df; --line-strong: #c6cdc6;
-  --text: #1d1730; --text-2: #3d3654; --muted: #5e5873;
-  --primary: #3b2160; --primary-hover: #2c1749; --accent: #c8402f; --accent-text: #a5321f; --accent-soft: #fbeae6;
+  --text: #16221f; --text-2: #34423f; --muted: #55615e;
+  --primary: #1f5f5c; --primary-hover: #174845; --accent: #c8402f; --accent-text: #a5321f; --accent-soft: #fbeae6;
   --badge: #f8ddd6; --badge-text: #8e2a1a; --negative: #b8321f;
   --n100: #6a3d8c; --n50: #2b7472; --n20: #b5671a; --n10: #c13a28; --n5: #3a7f47; --n1: #2f5aa0;
-  --shadow: 0 1px 2px rgba(29, 23, 48, .05), 0 0 0 1px #dfe4df;
+  --shadow: 0 1px 2px rgba(22, 34, 31, .05), 0 0 0 1px #dfe4df;
   --font: Archivo, system-ui, sans-serif; --mono: Archivo, system-ui, sans-serif;
-  --hero-bg: #3b2160; --hero-fg: #fff; --cta-bg: #fff; --cta-fg: #3b2160;
+  --hero-bg: #1f5f5c; --hero-fg: #fff; --cta-bg: #fff; --cta-fg: #1f5f5c;
 }
 body { font-family: var(--font); }
-::selection { background: #e3d8f1; color: var(--text); }
+::selection { background: #cfe6e3; color: var(--text); }
 input, select { caret-color: var(--primary); accent-color: var(--primary); }
 :focus-visible { outline-color: var(--primary); }
-html { scrollbar-color: #b9abcf transparent; }
+html { scrollbar-color: #a9c9c5 transparent; }
 .top { background: var(--primary); }
 .top .icon-btn:hover { background: var(--primary-hover); }
-.primary, .secondary { background: var(--primary); box-shadow: 0 1px 2px rgba(59, 33, 96, .3); }
+.primary, .secondary { background: var(--primary); box-shadow: 0 1px 2px rgba(31, 95, 92, .3); }
 .primary:hover, .secondary:hover { background: var(--primary-hover); }
-input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59, 33, 96, .14); }
+input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(31, 95, 92, .14); }
 .page-title { font-size: 26px; font-weight: 750; letter-spacing: -.01em; }
 .section h2 { font-size: 16px; font-weight: 700; }
-.section .count { background: #ece5f5; color: var(--primary); }
+.section .count { background: #dcefec; color: var(--primary); }
 .tab.active, .tab-record { color: var(--primary); }
 .tab-record svg.i { color: var(--primary); }
 .seg button[aria-checked="true"], .seg button[aria-selected="true"] { color: var(--primary); font-weight: 650; }
-.trow.on { background: #f3eff8; }
+.trow.on { background: #eef6f5; }
 .badge { background: var(--badge); color: var(--badge-text); }
 @media (min-width: 1024px) {
   .tabs { background: var(--primary); }
-  .tab { color: #d9cdea; }
-  .tab svg.i { color: #b7a5d3; }
+  .tab { color: #d3e9e6; }
+  .tab svg.i { color: #a8cfca; }
   .tab:hover { background: rgba(255, 255, 255, .08); }
   .tab.active { background: rgba(255, 255, 255, .14); color: #fff; box-shadow: none; }
   .tab.active svg.i { color: #fff; }
   .tab-record { background: #fff; color: var(--primary); box-shadow: none; }
   .tab-record svg.i { color: var(--primary); }
-  .tab-record:hover { background: #f1ecf8; }
-  .nav-title { color: #a996c4; }
-  .tab.locked { color: #9d8cb9; }
+  .tab-record:hover { background: #e8f4f2; }
+  .nav-title { color: #9cc4bf; }
+  .tab.locked { color: #93b8b3; }
   .tab-reset, .tab-reset svg.i { color: #f2a99d; }
 }
 
@@ -50,16 +50,16 @@ input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px 
 
 /* the banknote band: guilloche rosettes, a security thread, the extra money in intaglio-weight numerals */
 .rg-band {
-  position: relative; overflow: hidden; display: grid; border-radius: 14px; background-color: #f7f4fb;
-  border: 1px solid #d6cbe6; box-shadow: 0 2px 6px rgba(59, 33, 96, .08);
+  position: relative; overflow: hidden; display: grid; border-radius: 14px; background-color: #f3f8f7;
+  border: 1px solid #c6dcd9; box-shadow: 0 2px 6px rgba(31, 95, 92, .08);
   background-image:
-    repeating-radial-gradient(circle at 84% 130%, transparent 0 6px, rgba(59, 33, 96, .075) 6px 7px),
+    repeating-radial-gradient(circle at 84% 130%, transparent 0 6px, rgba(31, 95, 92, .075) 6px 7px),
     repeating-radial-gradient(circle at 6% -50%, transparent 0 8px, rgba(193, 58, 40, .06) 8px 9px),
     repeating-linear-gradient(115deg, transparent 0 11px, rgba(43, 116, 114, .045) 11px 12px);
 }
 .rg-band::after { /* security thread, desktop only (it would cross the figure on a phone) */
   content: none; position: absolute; top: 0; bottom: 0; right: 30%; width: 6px; opacity: .5;
-  background: repeating-linear-gradient(#3b2160 0 9px, #9a80c4 9px 13px);
+  background: repeating-linear-gradient(#1f5f5c 0 9px, #7fb3ad 9px 13px);
 }
 .rg-money { position: relative; z-index: 1; padding: 22px 22px 20px; }
 .rg-label { font-size: 13px; font-weight: 650; color: var(--muted); }
@@ -68,10 +68,10 @@ input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px 
 .rg-figure b { font-size: 64px; line-height: 1; font-weight: 850; letter-spacing: -.02em; }
 .rg-note { max-width: 52ch; color: var(--text-2); }
 .rg-note b { color: var(--accent-text); }
-.rg-side { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px dashed #cdbfe2; background: rgba(255, 255, 255, .55); }
+.rg-side { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px dashed #b9d4d0; background: rgba(255, 255, 255, .55); }
 .rg-side button { display: flex; flex-direction: column; gap: 2px; min-height: 64px; padding: 12px 14px; border: 0; background: none; text-align: left; color: var(--text-2); font-size: 13px; }
-.rg-side button + button { border-left: 1px dashed #cdbfe2; }
-.rg-side button:hover { background: rgba(59, 33, 96, .05); }
+.rg-side button + button { border-left: 1px dashed #b9d4d0; }
+.rg-side button:hover { background: rgba(31, 95, 92, .05); }
 .rg-side b { font-size: 24px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
 .rg-side b.bad { color: var(--negative); }
 @media (min-width: 1024px) {
@@ -80,19 +80,19 @@ input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px 
   .rg-money { padding: 30px 34px; }
   .rg-figure b { font-size: 96px; }
   .rg-cur { font-size: 30px; margin-top: 12px; }
-  .rg-side { grid-template-columns: 1fr; border-top: 0; border-left: 1px dashed #cdbfe2; align-content: center; }
-  .rg-side button + button { border-left: 0; border-top: 1px dashed #cdbfe2; }
+  .rg-side { grid-template-columns: 1fr; border-top: 0; border-left: 1px dashed #b9d4d0; align-content: center; }
+  .rg-side button + button { border-left: 0; border-top: 1px dashed #b9d4d0; }
   .rg-side button { flex-direction: row; justify-content: space-between; align-items: center; padding: 14px 24px; font-size: 14px; }
 }
 
-/* login: the right-hand panel is the note itself, deep purple with the same guilloche, the demo card sits on it */
+/* login: the right-hand panel is the note itself, deep teal with the same guilloche, the demo card sits on it */
 @media (min-width: 1024px) {
   .login-preview {
-    position: relative; background-color: #3b2160; border-left: 0;
+    position: relative; background-color: #1f5f5c; border-left: 0;
     background-image:
       repeating-radial-gradient(circle at 90% 110%, transparent 0 7px, rgba(255, 255, 255, .06) 7px 8px),
       repeating-radial-gradient(circle at 0% -20%, transparent 0 9px, rgba(242, 169, 157, .07) 9px 10px);
   }
-  .login-preview::after { content: ""; position: absolute; top: 0; bottom: 0; right: 18%; width: 6px; opacity: .45; background: repeating-linear-gradient(#f2a99d 0 9px, #9a80c4 9px 13px); }
+  .login-preview::after { content: ""; position: absolute; top: 0; bottom: 0; right: 18%; width: 6px; opacity: .45; background: repeating-linear-gradient(#f2a99d 0 9px, #7fb3ad 9px 13px); }
   .login-preview > * { position: relative; z-index: 1; box-shadow: 0 18px 40px rgba(0, 0, 0, .28); }
 }

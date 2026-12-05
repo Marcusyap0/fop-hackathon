@@ -495,7 +495,7 @@ function alertsSection(headTag) {
     const on = a.id === selectedAlert;
     return `<button class="trow ${on ? "on" : ""}" type="button" aria-expanded="${on}" data-pick="${esc(a.id)}">
         <span><b>${esc(a.product)}</b><small>${esc(a.supplier)}</small></span>
-        <span class="r"><span class="badge">${esc(a.rise)}</span></span><span class="r num"><span class="note-tag ${noteOf(a.extra)}">${esc(a.extra)}</span></span></button>`
+        <span class="r"><span class="badge">${esc(a.rise)}</span></span><span class="r"><span class="num note-tag ${noteOf(a.extra)}">${esc(a.extra)}</span></span></button>`
       + (on && !isWide() ? `<div class="detail-inline">${alertCard(a)}</div>` : "");
   }).join("");
   const table = `<div class="table"><div class="thead"><span>Product</span><span class="r">Rise</span><span class="r">Extra paid</span></div>${rows}</div>`;
