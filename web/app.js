@@ -45,6 +45,7 @@ const ITEM_ICONS = { 4: "addbox", 5: "truck", 6: "tag", 7: "sliders", 8: "bell",
 
 // One name per menu item on every screen (sidebar, More list, page title); the rest use Java's menu text.
 const ITEM_LABELS = { 7: "Margin and alert settings", 11: "Ask AI about an alert", 12: "History" };
+const NAV_GROUPS = [["Products and suppliers", [4, 5, 6]], ["Price checks", [8, 9, 10]], ["Settings", [7, 12]]];
 const itemLabel = (n) => ITEM_LABELS[n] || data.menu[n - 1];
 
 // Short button labels for NegotiationAssistant.LANGUAGES (same order).
@@ -234,8 +235,8 @@ function drawTabs() {
       return `<button class="tab ${on ? "active" : ""} ${locked ? "locked" : ""}" data-item="${n}" type="button">${icon(locked ? "lock" : ITEM_ICONS[n])}<span>${esc(text)}</span></button>`;
     };
     $("tabs").innerHTML = record + tab("home", "Home", "home", active === "home") + tab("stock", "Stock", "box", active === "stock")
-      + `<p class="nav-title">${data.user.owner ? "Owner tools" : "Owner tools (locked)"}</p>`
-      + [4, 5, 6, 7, 8, 9, 10, 12].map(item).join("")
+      + (data.user.owner ? "" : `<p class="nav-title">Owner tools (locked)</p>`)
+      + NAV_GROUPS.map((g) => `<p class="nav-title">${g[0]}</p>` + g[1].map(item).join("")).join("")
       + (data.user.owner ? `<button class="tab tab-reset" id="navReset" type="button">${icon("reset")}<span>Reset demo data</span></button>` : "");
     $("tabs").querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", () => openItem(Number(b.dataset.item))));
     if (data.user.owner) $("navReset").addEventListener("click", (e) => confirmReset(e.currentTarget));
@@ -376,9 +377,9 @@ function homeDreams() {
   const chosen = data.alerts.find((a) => a.id === selectedAlert);
   const detail = chosen ? `<section class="dr-detail-wrap"><div class="section"><h2>${esc(chosen.product)}</h2>${languageSeg()}</div><div class="card dr-detail">${alertCard(chosen)}</div></section>` : "";
   const tile = (cls, label, value, target, ic) => `<button class="dr-tile ${cls}" type="button" data-go="${target}">
-      <span class="dr-tile-icon">${icon(ic)}</span><span><small>${esc(label)}</small><b class="kpi-value">${esc(value)}</b></span></button>`;
-  const mini = (label, value, ic, cls, target) => `<button class="dr-mini" type="button" data-go="${target}"><span><b class="num">${esc(value)}</b><small>${esc(label)}</small></span>
-      <span class="dr-mini-icon ${cls}">${icon(ic)}</span><span class="dr-mini-foot">View all</span></button>`;
+      <span class="dr-tile-icon">${icon(ic)}</span><span class="dr-tile-text"><small>${esc(label)}</small><b class="kpi-value">${esc(value)}</b></span><span class="dr-tile-go">${icon("right")}</span></button>`;
+  const mini = (label, value, ic, cls, target, foot = "View all") => `<button class="dr-mini" type="button" data-go="${target}"><span><b class="num">${esc(value)}</b><small>${esc(label)}</small></span>
+      <span class="dr-mini-icon ${cls}">${icon(ic)}</span><span class="dr-mini-foot">${foot}</span></button>`;
   return `<header class="dr-head"><div><h1 class="page-title">Welcome, ${esc(data.user.name)}</h1>
       <p class="page-sub">You have <b>${d.alerts} price ${d.alerts === 1 ? "hike" : "hikes"}</b> to check today</p></div>
       <button class="primary" type="button" data-rec="purchase">${icon("plus")} Record purchase</button></header>
@@ -393,13 +394,14 @@ function homeDreams() {
     <div class="dr-minis">
       ${mini("Products", d.products, "grid", "c1", "stock")}
       ${mini("Units in stock", d.totalStock, "box", "c2", "stock")}
-      ${mini("Target margin", pct(data.settings.target) + "%", "sliders", "c3", "item-7")}
-      ${mini("Alert threshold", pct(data.settings.threshold) + "%", "bell", "c4", "item-7")}
+      ${mini("Target margin", pct(data.settings.target) + "%", "sliders", "c3", "item-7", "Edit")}
+      ${mini("Alert threshold", pct(data.settings.threshold) + "%", "bell", "c4", "item-7", "Edit")}
     </div>
     <div class="dr-cols">
       <section class="card dr-col"><header><h3><span class="dr-h-icon c1">${icon("up")}</span>Price hikes</h3><button class="dr-link" type="button" data-go="item-8">View all</button></header>
         ${data.alerts.length ? `<ul class="mini">${data.alerts.map((a) => `<li><button class="mini-btn ${a.id === selectedAlert ? "on" : ""}" type="button" data-pick="${esc(a.id)}">
-          <span class="mini-main"><b>${esc(a.product)}</b><small>${esc(a.supplier)} · ${esc(a.extra)} extra</small></span><span class="badge">${esc(a.rise)}</span></button></li>`).join("")}</ul>`
+          <span class="mini-main"><b>${esc(a.product)}</b><small>${esc(a.supplier)} · ${esc(a.extra)} extra</small></span><span class="badge">${esc(a.rise)}</span></button>
+          <button class="dr-link" type="button" data-price="${esc(a.id)}">Adjust price</button></li>`).join("")}</ul>`
           : `<p class="mini-empty">No price hikes right now</p>`}</section>
       ${isWide() ? "" : detail}
       <section class="card dr-col"><header><h3><span class="dr-h-icon c2">${icon("warn")}</span>Low stock products</h3><button class="dr-link" type="button" data-go="stock">View all</button></header>
@@ -412,6 +414,10 @@ function homeDreams() {
 
 function bindRecordButtons() {
   document.querySelectorAll("[data-rec]").forEach((b) => b.addEventListener("click", () => openRecord(b.dataset.rec)));
+  document.querySelectorAll("[data-price]").forEach((b) => b.addEventListener("click", () => {
+    pricePick = b.dataset.price;   // the price form opens with this product chosen
+    openItem(6);
+  }));
 }
 
 function drawStaffHome() {
@@ -677,8 +683,10 @@ function subPage(heading, sub, body) {
   $("back").addEventListener("click", () => go("more"));
 }
 
-function productOptions() {
-  return data.products.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.id)})</option>`).join("");
+let pricePick = "";
+
+function productOptions(chosen) {
+  return data.products.map((p) => `<option value="${esc(p.id)}" ${p.id === chosen ? "selected" : ""}>${esc(p.name)} (${esc(p.id)})</option>`).join("");
 }
 
 function supplierOptions(placeholder) {
@@ -720,9 +728,12 @@ const ITEM_PAGES = {
     `<p class="sheet-info">The supplier ID (like S004) is made for you</p>
      <label>Supplier name <input name="name" autocomplete="off"></label>
      <label>Phone number <input name="contact" type="tel" inputmode="tel" placeholder="e.g. 012-3456789" autocomplete="off"></label>`, "Add supplier", "supplier"),
-  6: () => formPage("Change selling price", "Only the owner can change prices. The stock page shows cost and margin",
-    `<label>Product <select name="product">${productOptions()}</select></label>
-     <label>New selling price (RM) <input name="price" inputmode="decimal" autocomplete="off"></label>`, "Save price", "price"),
+  6: () => {
+    formPage("Change selling price", "Only the owner can change prices. The stock page shows cost and margin",
+      `<label>Product <select name="product">${productOptions(pricePick)}</select></label>
+       <label>New selling price (RM) <input name="price" inputmode="decimal" autocomplete="off"></label>`, "Save price", "price");
+    pricePick = "";
+  },
   7: () => formPage(itemLabel(7),
     "Products below the target margin are flagged. A cost rise above the threshold creates a price-hike alert",
     `<label>Target margin (%) <input name="target" inputmode="decimal" value="${esc(data.settings.target)}"></label>
