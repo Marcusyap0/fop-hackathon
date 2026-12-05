@@ -361,13 +361,6 @@ function drawOwnerHome() {
 // ---------- owner home (DreamsPOS style): coloured figure tiles, three short lists, the chosen hike's detail ----------
 // It only arranges what Java already worked out; the price-hike detail and AI flow are the shared alertCard.
 
-// A short list inside a card: name, a line under it, a value on the right, and what to do about it.
-function miniList(items, sub, side, action, empty) {
-  if (!items.length) return `<p class="mini-empty">${esc(empty)}</p>`;
-  return `<ul class="mini">${items.map((p) => `<li><span class="mini-main"><b>${esc(p.name)}</b><small>${sub(p)}</small></span>
-    <span class="mini-side">${side(p)}</span>${action(p)}</li>`).join("")}</ul>`;
-}
-
 const lowProducts = () => data.products.filter((p) => p.low);
 // Java sends the below-target IDs already sorted, the furthest below first
 const belowProducts = () => (data.belowOrder || []).map((id) => data.products.find((p) => p.id === id)).filter(Boolean);
@@ -376,40 +369,70 @@ const priceBtn = (id, text) => `<button class="dr-link" type="button" data-price
 function homeDreams() {
   const d = data.dashboard;
   const low = lowProducts();
-  if (!data.alerts.some((a) => a.id === selectedAlert)) selectedAlert = isWide() && data.alerts.length ? data.alerts[0].id : "";
+  const below = belowProducts();
+  if (!data.alerts.some((a) => a.id === selectedAlert)) selectedAlert = data.alerts.length ? data.alerts[0].id : "";
   const chosen = data.alerts.find((a) => a.id === selectedAlert);
-  const detail = chosen ? `<section class="dr-detail-wrap"><div class="section"><h2>${esc(chosen.product)}</h2>${languageSeg()}</div><div class="card dr-detail">${alertCard(chosen)}</div></section>` : "";
-  const tile = (cls, label, value, note, target, ic) => `<button class="dr-tile ${cls}" type="button" data-go="${target}">
-      <span class="dr-tile-top"><small>${esc(label)}</small><span class="dr-tile-icon">${icon(ic)}</span></span>
-      <b class="kpi-value">${esc(value)}</b><span class="dr-tile-note">${esc(note)}<span class="dr-tile-go">${icon("right")}</span></span></button>`;
-  const hikes = d.alerts === 1 ? "1 hiked product" : d.alerts + " hiked products";
-  return `<header class="dr-head"><div><h1 class="page-title">Welcome, ${esc(data.user.name)}</h1>
-      <p class="page-sub">You have <b>${d.alerts} price ${d.alerts === 1 ? "hike" : "hikes"}</b> to check today</p></div></header>
-    <div class="dr-tiles">
-      ${tile("t-anchor", "Extra paid", d.extraCost, "on the latest delivery of " + hikes, "item-8", "up")}
-      ${tile("t-danger", "Price hikes", d.alerts, "cost up more than " + pct(data.settings.threshold) + "%", "item-8", "bell")}
-      ${tile("t-danger", "Below target margin", d.belowTarget, "under " + pct(data.settings.target) + "% margin", "stock", "tag")}
-      ${tile("t-warn", "Low stock", d.lowStock, d.lowLevel + " units or fewer", "stock", "box")}
-    </div>
-    <p class="dr-facts"><span><b class="num">${d.products}</b> products</span><span><b class="num">${d.totalStock}</b> units in stock</span>
-      <span>Target margin <b class="num">${esc(pct(data.settings.target))}%</b></span><span>Hike alert above <b class="num">${esc(pct(data.settings.threshold))}%</b></span>
-      <button class="dr-link" type="button" data-go="item-7">Edit settings</button></p>
-    <div class="dr-cols">
-      <section class="card dr-col"><header><h3><span class="dr-h-icon c1">${icon("up")}</span>Price hikes</h3><button class="dr-link" type="button" data-go="item-8">View all</button></header>
-        ${data.alerts.length ? `<ul class="mini">${data.alerts.map((a) => `<li><button class="mini-btn ${a.id === selectedAlert ? "on" : ""}" type="button" data-pick="${esc(a.id)}">
-          <span class="mini-main"><b>${esc(a.product)}</b><small>${esc(a.supplier)} · ${esc(a.date)} · ${a.qty} units</small>
-          <small>Avg ${esc(a.before)} &rarr; ${esc(a.latest)} · ${esc(a.extra)} extra</small></span><span class="badge">${esc(a.rise)}</span></button>
-          ${priceBtn(a.id, "Adjust price")}</li>`).join("")}</ul>`
-          : `<p class="mini-empty">No price hikes right now</p>`}</section>
-      ${isWide() ? "" : detail}
-      <section class="card dr-col"><header><h3><span class="dr-h-icon c2">${icon("warn")}</span>Low stock</h3><button class="dr-link" type="button" data-go="stock">View all</button></header>
-        ${miniList(low, (p) => "ID " + esc(p.id), (p) => `<span class="badge amber">${p.stock} left</span>`,
-          (p) => `<button class="dr-link" type="button" data-rec="purchase" data-product="${esc(p.id)}">Record purchase</button>`, "Nothing is running low")}</section>
-      <section class="card dr-col"><header><h3><span class="dr-h-icon c3">${icon("tag")}</span>Below target margin</h3><button class="dr-link" type="button" data-go="stock">View all</button></header>
-        ${miniList(belowProducts(), (p) => `${esc(p.gap)} pts below target · sell at ${esc(p.fix)} to reach ${esc(pct(data.settings.target))}%`,
-          (p) => `<span class="badge">${esc(p.margin)}</span>`, (p) => priceBtn(p.id, "Change price"), "Every product is on target")}</section>
-    </div>
-    ${isWide() ? detail : ""}`;
+  const target = esc(pct(data.settings.target)) + "%";
+  const stat = (label, value, badge, cls, go) => `<button class="gl-item" type="button" data-go="${go}">
+      <small>${esc(label)}</small><span class="gl-row"><b class="kpi-value">${esc(value)}</b><span class="badge ${cls}">${esc(badge)}</span></span>
+      <span class="gl-go">${icon("right")}</span></button>`;
+  const todo = low.length + below.length;
+  return `<header class="em-head"><h1 class="page-title">Overview</h1>
+      <p class="page-sub"><b>Welcome, ${esc(data.user.name)}.</b> You have ${d.alerts} price ${d.alerts === 1 ? "hike" : "hikes"} to check today.</p></header>
+
+    <section class="card em-card glance">
+      <header class="em-card-head"><div><h2>Today at a glance</h2>
+        <p>${d.products} products · ${d.totalStock} units in stock</p></div>
+        <p class="em-settings"><span>Target margin <b>${target}</b> · Hike alert above <b>${esc(pct(data.settings.threshold))}%</b></span>
+          <button class="em-chip" type="button" data-go="item-7">${icon("sliders")} Edit</button></p></header>
+      <div class="gl-grid">
+        ${stat("Extra paid", d.extraCost, "latest deliveries", "", "item-8")}
+        ${stat("Price hikes", d.alerts, "cost up >" + pct(data.settings.threshold) + "%", "", "item-8")}
+        ${stat("Below target margin", d.belowTarget, "under " + target, "", "stock")}
+        ${stat("Low stock", d.lowStock, d.lowLevel + " units or fewer", "amber", "stock")}
+      </div>
+    </section>
+
+    <div class="em-cols">
+      <section class="card em-card hikes">
+        <header class="em-card-head"><div><h2>Price hikes</h2><p>Pick a product to see its deliveries</p></div>
+          <button class="em-chip" type="button" data-go="item-8">View all</button></header>
+        ${chosen ? `<div class="em-pills" role="group" aria-label="Products with a price hike">${data.alerts.map((a) =>
+          `<button type="button" class="em-pill ${a.id === selectedAlert ? "on" : ""}" aria-pressed="${a.id === selectedAlert}" data-pick="${esc(a.id)}">${esc(a.product)}</button>`).join("")}</div>
+          ${hikePanel(chosen)}`
+          : `<p class="mini-empty">No price hikes right now. Every latest delivery is within ${esc(pct(data.settings.threshold))}% of the ones before it.</p>`}
+      </section>
+
+      <section class="card em-card todo">
+        <header class="em-card-head"><div><h2>Needs action</h2><p>${todo ? todo + (todo === 1 ? " thing" : " things") + " to sort out" : "All clear"}</p></div>
+          <button class="em-chip" type="button" data-go="stock">Stock</button></header>
+        <p class="em-group">Low stock</p>
+        ${low.length ? low.map((p) => `<div class="em-task amber"><span class="em-task-icon">${icon("box")}</span>
+            <span class="em-task-main"><b>${esc(p.name)}</b><small>Only ${p.stock} left · ${esc(p.id)}</small>
+            <button class="dr-link" type="button" data-rec="purchase" data-product="${esc(p.id)}">Record purchase</button></span></div>`).join("")
+          : `<p class="mini-empty">Nothing is running low</p>`}
+        <p class="em-group">Below target margin</p>
+        ${below.length ? below.map((p) => `<div class="em-task rose"><span class="em-task-icon">${icon("tag")}</span>
+            <span class="em-task-main"><b>${esc(p.name)}</b><small>${esc(p.gap)} pts below target · sell at ${esc(p.fix)} for ${target}</small>
+            ${priceBtn(p.id, "Change price")}</span><span class="badge">${esc(p.margin)}</span></div>`).join("")
+          : `<p class="mini-empty">Every product is on target</p>`}
+      </section>
+    </div>`;
+}
+
+// The chosen hike on the home page: the extra ringgit, the deliveries as bars, then what to do about it.
+function hikePanel(a) {
+  return `<article class="alert-card hike-panel" data-id="${esc(a.id)}">
+      <div class="hp-top"><div><small>Extra paid on the latest delivery of ${esc(a.product)}</small>
+        <b class="hp-big">${esc(a.extra)}</b>
+        <p>${esc(a.supplier)} · ${esc(a.date)} · ${a.qty} units · margin now ${esc(a.margin)}</p></div>
+        <p class="hp-rise"><span class="badge">${icon("up")}${esc(a.rise)}</span> vs earlier average</p></div>
+      ${costChart(a)}
+      ${a.cheapest === "-" ? "" : `<p class="cheap"><span class="badge info">Cheapest latest price ${esc(a.cheapest)}</span></p>`}
+      <div class="hp-actions"><button class="primary ai-go" type="button">${aiButtonText(!!aiReplies[a.id])}</button>
+        <button class="ghost" type="button" data-price="${esc(a.id)}">${icon("tag")} Adjust price</button>${languageSeg()}</div>
+      <div class="ai-out ${aiReplies[a.id] ? "" : "hidden"}">${aiReplies[a.id] ? replyHtml(aiReplies[a.id]) : ""}</div>
+    </article>`;
 }
 
 function bindRecordButtons() {
@@ -452,33 +475,28 @@ function costChart(a) {
   if (v.length < 2) return "";
   const avg = parseFloat(a.before.replace("RM", ""));
   // Drawn at about the width it is shown at, so the labels keep their real size.
-  const w = Math.max(300, Math.min(720, ($("page").clientWidth || 360) - (isWide() ? 520 : 64))), h = 200, left = 44, right = 12, top = 12, bottom = 28;
+  const w = Math.max(300, Math.min(760, ($("page").clientWidth || 360) - (isWide() ? 560 : 64))), h = 210, left = 104, right = 8, top = 22, bottom = 26;   // the left gutter holds the "Avg" tag
   const lo = Math.min(avg, ...v), hi = Math.max(avg, ...v);
-  const padY = (hi - lo) * 0.15 || 1;
-  const y = (c) => top + (hi + padY - c) / (hi - lo + 2 * padY) * (h - top - bottom);
-  const x = (i) => left + i * (w - left - right) / (v.length - 1);
-  const pts = v.map((c, i) => x(i).toFixed(1) + "," + y(c).toFixed(1));
+  const floor = lo - (hi - lo) * 0.9 - 0.5;   // bars start below the cheapest delivery so the differences show
+  const y = (c) => top + (hi - c) / (hi - floor) * (h - top - bottom);
+  const slot = (w - left - right) / v.length, bw = Math.min(64, slot * 0.72);
   const last = v.length - 1;
-  const grid = [hi, (hi + lo) / 2, lo].map((c) => `<line x1="${left}" x2="${w - right}" y1="${y(c).toFixed(1)}" y2="${y(c).toFixed(1)}" stroke="rgba(23,23,23,.07)"/>
-      <text x="${left - 8}" y="${(y(c) + 4).toFixed(1)}" text-anchor="end">${c.toFixed(2)}</text>`).join("");
-  const xs = v.map((c, i) => `<text x="${x(i).toFixed(1)}" y="${h - 8}" text-anchor="${i === 0 ? "start" : i === last ? "end" : "middle"}">${i === last ? "Latest" : "#" + (i + 1)}</text>`).join("");
-  // Animation timing (seconds): the earlier deliveries draw first, then the hike rises to the latest cost.
-  const drawTime = 0.7, hikeAt = 0.75, hikeTime = 0.55;
-  const dots = v.map((c, i) => `<circle class="pt ${i === last ? "now" : ""}" style="animation-delay:${i === last ? hikeAt + hikeTime : i * drawTime / Math.max(1, last - 1)}s"
-      cx="${x(i).toFixed(1)}" cy="${y(c).toFixed(1)}" r="${i === last ? 4 : 3}" fill="${i === last ? "#c73a16" : "#fff"}" stroke="${i === last ? "#c73a16" : "#a3a3a3"}" stroke-width="1.5"/>`).join("");
-  const riseLabel = `<text class="rise-label" style="animation-delay:${hikeAt + hikeTime}s" x="${(x(last) - 10).toFixed(1)}" y="${(y(v[last]) + 4).toFixed(1)}" text-anchor="end">${esc(a.rise)}</text>`;
+  const bars = v.map((c, i) => {
+    const x = left + i * slot + (slot - bw) / 2, yy = y(c), now = i === last;
+    return `<g class="bar ${now ? "now" : ""}" style="animation-delay:${i * 0.06}s"><rect x="${x.toFixed(1)}" y="${yy.toFixed(1)}" width="${bw.toFixed(1)}" height="${(h - bottom - yy).toFixed(1)}" rx="10"/>
+      <text class="bar-val" x="${(x + bw / 2).toFixed(1)}" y="${(yy - 7).toFixed(1)}" text-anchor="middle">${c.toFixed(2)}</text>
+      <text class="bar-x" x="${(x + bw / 2).toFixed(1)}" y="${h - 7}" text-anchor="middle">${now ? "Latest" : "#" + (i + 1)}</text></g>`;
+  }).join("");
+  const ya = y(avg).toFixed(1);
   return `<div class="chart">
     <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Cost of the last ${v.length} deliveries: RM${v.map((c) => c.toFixed(2)).join(", RM")}. Earlier average ${esc(a.before)}.">
-      ${grid}
-      <line x1="${left}" x2="${w - right}" y1="${y(avg).toFixed(1)}" y2="${y(avg).toFixed(1)}" stroke="#525252" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
-      <polyline class="draw" pathLength="1" style="animation-duration:${drawTime}s" points="${pts.slice(0, last).join(" ")}" fill="none" stroke="#a3a3a3" stroke-width="2"/>
-      <polyline class="draw" pathLength="1" style="animation-delay:${hikeAt}s;animation-duration:${hikeTime}s" points="${pts[last - 1]} ${pts[last]}" fill="none" stroke="#c73a16" stroke-width="2"/>
-      ${dots}${riseLabel}${xs}
+      ${bars}
+      <line class="avg-line" x1="${left - 8}" x2="${w - right}" y1="${ya}" y2="${ya}" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
+      <g class="avg-tag"><rect x="0" y="${(ya - 10).toFixed(1)}" width="96" height="20" rx="4"/><text x="8" y="${(+ya + 4).toFixed(1)}">Avg ${esc(a.before)}</text></g>
     </svg></div>
-    <div class="chart-legend"><span><i></i>Cost per delivery (RM)</span><span><i class="avg"></i>Average of the 3 before: ${esc(a.before)}</span><span><i class="now"></i>Latest: ${esc(a.latest)}</span></div>`;
+    <div class="chart-legend"><span><i></i>Cost per unit, each delivery (RM)</span><span><i class="avg"></i>Average of the 3 before: ${esc(a.before)}</span><span><i class="now"></i>Latest: ${esc(a.latest)}</span></div>`;
 }
 
-// One Malay | English | Manglish switch for every AI request; the choice is remembered.
 function languageSeg() {
   return `<div class="lang-pick"><span>Message language</span><div class="seg" role="radiogroup" aria-label="Message language">${data.languages.map((l, i) =>
     `<button type="button" role="radio" aria-checked="${i === msgLang}" data-lang="${i}">${esc(SHORT_LANG[i] || l)}</button>`).join("")}</div></div>`;
@@ -542,7 +560,8 @@ function bindAlerts() {
   bindLanguage();
   document.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
     const id = b.dataset.pick;
-    selectedAlert = id === selectedAlert && !isWide() ? "" : id;   // tapping an open row on a phone closes it
+    // tapping an open row on a phone closes it; home always shows one hike
+    selectedAlert = id === selectedAlert && !isWide() && view !== "home" ? "" : id;
     render();
     const row = document.querySelector(`[data-pick="${CSS.escape(id)}"]`);
     if (row && selectedAlert && !isWide()) row.scrollIntoView({ block: "nearest", behavior: "smooth" });

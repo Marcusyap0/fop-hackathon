@@ -1,8 +1,8 @@
-# Design: DreamsPOS style
+# Design: soft cream and light teal
 
-The web look of PriceHikeAlert, chosen 2026-12-05 (after trying Ringgit Note in purple and teal).
-It follows the style of the DreamsPOS Figma kit: white shell, warm orange actions, one solid orange
-figure tile. Swing (gui/Theme.java) keeps its own look.
+The web look of PriceHikeAlert, chosen 2026-12-05 after DreamsPOS orange, with teammate feedback.
+The layout follows a calm SaaS dashboard: cream ground, white cards with large corners, lime active nav,
+soft status badges, and one coral colour for the latest price rise. Swing (gui/Theme.java) keeps its own look.
 
 Files: `web/style.css` (structure and shared parts), `web/dreams.css` (this look, loaded after it),
 `web/fonts/` (Archivo, self-hosted).
@@ -11,12 +11,16 @@ Files: `web/style.css` (structure and shared parts), `web/dreams.css` (this look
 
 | Role | Value | Use |
 |------|-------|-----|
-| Orange | `#e8650c` (hover `#cf5708`) | primary buttons, active nav, the "extra paid" tile (the only solid tile), staff hero |
-| Navy | `#092c4c` | "Price hikes" figure, secondary button on the hero |
-| Red | `#c70a24` | "Below target margin" figure, low margins |
-| Amber | `#b54708` | "Low stock" figure |
-| Ground / card | `#f7f7f8` / `#fff` | page / cards |
-| Text / muted | `#212b36` / `#6b7280` | body / secondary |
+| Teal | `#1f7a6a` (hover `#186456`) | buttons, links, average line in the chart |
+| Lime | `#d9f2a6` with text `#1c4d42` | active nav, counts, staff hero button |
+| Coral | `#f07152` (text `#b83f1f`) | the latest delivery bar |
+| Ground / card | `#f4f4ef` / `#fdfdfb` | page / cards |
+| Text / muted | `#13211d` / `#5f6b66` | figures and headings / secondary |
+| Danger | `#b91c1c` on `#fdecec` | rise, below target margin |
+| Warning | `#a14a07` on `#fdf3d3` | low stock |
+| Good | `#047857` on `#e6f6ee` | on target |
+
+Every text colour above is 4.5:1 or more on its ground.
 
 ## Type
 
@@ -24,22 +28,25 @@ Archivo (variable), one family. Tabular figures for every number.
 
 ## Owner home
 
-1. Welcome line with the number of price hikes, and a Record purchase button.
-2. A low-stock strip when something is running low.
-3. Four tiles: extra paid is solid orange, the other three are white with a coloured figure.
-   Each opens its page; on a computer an arrow moves on hover.
-4. Four small white figure cards (products, units, target margin, alert threshold); the two settings say Edit.
-5. Three short lists side by side: price hikes (each with Adjust price), low stock, below target.
-6. The chosen hike: chart on the left, figures and the Draft message button on the right
-   (stacked on a phone).
+1. "Overview" and a welcome line with the number of price hikes.
+2. Today at a glance: one card with four figures split by thin lines (extra paid, price hikes,
+   below target, low stock), each with a soft badge saying what it counts; the settings
+   (target margin, hike alert) sit in the card header with an Edit button.
+3. Price hikes (left, wider): product pills, then the chosen hike: extra paid, supplier, date,
+   units, margin, a bar chart of the deliveries with the earlier average as a tagged dashed line,
+   then Draft supplier message, Adjust price and the message language.
+4. Needs action (right): low stock in amber blocks (Record purchase) and products below target in rose
+   blocks, the furthest below first, each with the price that gets it back to target (Change price).
 
-## Do not
-
-- Letter-avatar tiles (M, B, T) next to names. There are no product photos; show the name only.
-- More than one solid colour tile.
-- Gradients, glows, emoji icons.
-- Recompute any number in JS.
+Every figure comes from Java, including the gap to target, the fix price and the sort order.
 
 ## Sidebar (computer)
 
-Record, Home, Stock, then three groups: Products and suppliers, Price checks, Settings.
+Record, Home, Stock, then Daily work, Reports, Settings. Reset demo data sits under Settings and needs a second tap.
+
+## Do not
+
+- Letter-avatar tiles next to names. There are no product photos; show the name only.
+- Solid colour figure tiles, gradients, glows, emoji icons.
+- A second Record button on the home page (the sidebar and tab bar already have one).
+- Recompute any number in JS.
