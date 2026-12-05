@@ -381,192 +381,70 @@ function drawOwnerHome() {
   }
 }
 
-// ---------- home layout previews (?look=...): four arrangements of the same data, to pick one ----------
-// They only rearrange what Java already worked out; the price-hike detail and AI flow are the same alertCard everywhere.
+// ---------- home layout previews (?look=ringgit | buku): two directions to pick one ----------
+// They only rearrange what Java already worked out; the price-hike detail and AI flow are the same alertCard in both.
 
-let novaFilter = "all";   // nova: which chip is on
-let novaPick = "";        // nova: product shown in the side panel
-
-function avatar(name, i) {
-  return `<span class="av av${i % 5}" aria-hidden="true">${esc(name.charAt(0))}</span>`;
+// Display only: which banknote colour tags an amount (the largest note that fits). The amount itself comes from Java.
+function noteOf(text) {
+  const rm = parseFloat(String(text).replace(/[^0-9.]/g, "")) || 0;
+  return rm >= 100 ? "n100" : rm >= 50 ? "n50" : rm >= 20 ? "n20" : rm >= 10 ? "n10" : rm >= 5 ? "n5" : "n1";
 }
 
-function pickFirstAlert() {
-  if (!data.alerts.some((a) => a.id === selectedAlert)) selectedAlert = data.alerts.length ? data.alerts[0].id : "";
-  return data.alerts.find((a) => a.id === selectedAlert);
-}
+const stripRM = (text) => String(text).replace(/^RM/, "");
 
-// A short list inside a card: avatar, name, a line under it, a value on the right.
-function miniList(items, sub, side, empty) {
-  if (!items.length) return `<p class="mini-empty">${esc(empty)}</p>`;
-  return `<ul class="mini">${items.map((p, i) => `<li>${avatar(p.name, i)}<span class="mini-main"><b>${esc(p.name)}</b><small>${sub(p)}</small></span>
-    <span class="mini-side">${side(p)}</span></li>`).join("")}</ul>`;
-}
-
-function shopFacts() {
+// Ringgit Note: the extra money on a banknote band, hikes tagged in the note colour they cost.
+function homeRinggit() {
   const d = data.dashboard;
-  return `<dl class="kv">
-    <div><dt>Products</dt><dd class="num">${d.products}</dd></div>
-    <div><dt>Units in stock</dt><dd class="num">${d.totalStock}</dd></div>
-    <div><dt>Target margin</dt><dd class="num">${esc(pct(data.settings.target))}%</dd></div>
-    <div><dt>Alert when cost rises over</dt><dd class="num">${esc(pct(data.settings.threshold))}%</dd></div>
-    <div><dt>Low stock means</dt><dd class="num">${d.lowLevel} or fewer</dd></div></dl>`;
+  const fig = (label, value, target, bad) => `<button type="button" data-go="${target}"><span>${esc(label)}</span><b class="kpi-value ${bad ? "bad" : ""}">${esc(value)}</b></button>`;
+  return `<header class="page-head"><h1 class="page-title">Today at the counter</h1>
+      <p class="page-sub">Each product's latest delivery, against the three before it</p></header>
+    <section class="rg-band" aria-label="Extra paid on the latest deliveries">
+      <div class="rg-money"><p class="rg-label">Extra paid on the latest deliveries</p>
+        <p class="rg-figure"><span class="rg-cur">RM</span><b class="kpi-value">${esc(stripRM(d.extraCost))}</b></p>
+        <p class="rg-note">${d.alerts > 0 ? `<b>${d.alerts} ${d.alerts === 1 ? "supplier delivery" : "supplier deliveries"}</b> came in over your ${esc(pct(data.settings.threshold))}% line. Choose one below to draft the supplier a message.` : "No supplier raised a price past your line."}</p></div>
+      <div class="rg-side">
+        ${fig("Price hikes", d.alerts, "item-8")}
+        ${fig("Below " + pct(data.settings.target) + "% margin", d.belowTarget, "stock")}
+        ${fig("Low stock", d.lowStock, "stock", d.lowStock > 0)}</div>
+    </section>
+    ${alertsSection("h2")}
+    ${marginSection()}`;
 }
 
-const lowProducts = () => data.products.filter((p) => p.low);
-const belowProducts = () => data.products.filter((p) => p.below);
-
-// 1. SuperMart: four figures in a row, one big card with product tabs and the cost chart, a summary card beside it, two lists under.
-function homeSupermart() {
+// Buku 555: hikes written the way a towkay writes them; old cost struck through, new cost in red, total double-underlined.
+function homeBuku() {
   const d = data.dashboard;
-  const chosen = pickFirstAlert();
-  const fig = (label, value, unit, target, ic, bad) => `<button class="sm-kpi" type="button" data-go="${target}">
-      <span class="sm-kpi-label">${esc(label)}</span><span class="sm-kpi-row"><b class="kpi-value ${bad ? "bad" : ""}">${esc(value)}</b> <small>${esc(unit)}</small></span>
-      <span class="sm-kpi-icon">${icon(ic)}</span></button>`;
-  return `<header class="sm-head"><h1 class="page-title">Dashboard</h1>${data.alerts.length ? languageSeg() : ""}</header>
-    <div class="sm-kpis">
-      ${fig("Extra paid on latest deliveries", d.extraCost, "", "item-8", "up")}
-      ${fig("Price hikes", d.alerts, "products", "item-8", "bell")}
-      ${fig("Below target", d.belowTarget, "of " + d.products, "stock", "tag")}
-      ${fig("Low stock", d.lowStock, d.lowLevel + " or fewer left", "stock", "box", d.lowStock > 0)}
-    </div>
-    <div class="sm-grid">
-      <section class="card sm-main">
-        ${data.alerts.length ? `<div class="sm-tabs" role="tablist" aria-label="Products with a price hike">${data.alerts.map((a) =>
-          `<button type="button" role="tab" aria-selected="${a.id === selectedAlert}" data-pick="${esc(a.id)}">${esc(a.product)}</button>`).join("")}</div>
-          ${chosen ? alertCard(chosen) : ""}` : `<p class="mini-empty">No price hikes right now</p>`}
-      </section>
-      <aside class="card sm-side"><h3>Shop summary</h3>${shopFacts()}</aside>
-    </div>
-    <div class="sm-grid2">
-      <section class="card"><h3>Below target margin</h3>${miniList(belowProducts(), (p) => `sells at RM${esc(p.price)}`, (p) => `<span class="num bad">${esc(p.margin)}</span>`, "Every product is on target")}</section>
-      <section class="card"><h3>Running low</h3>${miniList(lowProducts(), (p) => esc(p.id), (p) => `<span class="num bad">${p.stock} left</span>`, "Nothing is running low")}</section>
-    </div>`;
-}
-
-// 2. DreamsPOS: welcome line, a low-stock strip, solid colour tiles, small white figures, then three lists side by side.
-function homeDreams() {
-  const d = data.dashboard;
-  const low = lowProducts();
   if (!data.alerts.some((a) => a.id === selectedAlert)) selectedAlert = isWide() && data.alerts.length ? data.alerts[0].id : "";
   const chosen = data.alerts.find((a) => a.id === selectedAlert);
-  const detail = chosen ? `<section class="dr-detail-wrap"><div class="section"><h2>${esc(chosen.product)}</h2>${languageSeg()}</div><div class="card dr-detail">${alertCard(chosen)}</div></section>` : "";
-  const tile = (cls, label, value, target, ic) => `<button class="dr-tile ${cls}" type="button" data-go="${target}">
-      <span class="dr-tile-icon">${icon(ic)}</span><span><small>${esc(label)}</small><b class="kpi-value">${esc(value)}</b></span></button>`;
-  const mini = (label, value, ic, cls, target) => `<button class="dr-mini" type="button" data-go="${target}"><span><b class="num">${esc(value)}</b><small>${esc(label)}</small></span>
-      <span class="dr-mini-icon ${cls}">${icon(ic)}</span><span class="dr-mini-foot">View all</span></button>`;
-  return `<header class="dr-head"><div><h1 class="page-title">Welcome, ${esc(data.user.name)}</h1>
-      <p class="page-sub">You have <b>${d.alerts} price ${d.alerts === 1 ? "hike" : "hikes"}</b> to check today</p></div>
-      <button class="primary" type="button" data-rec="purchase">${icon("plus")} Record purchase</button></header>
-    ${low.length ? `<div class="dr-strip" role="status">${icon("warn")}<span>Your product <b>${esc(low[0].name)}</b> is running low, only ${low[0].stock} left.
-      <button class="dr-link" type="button" data-rec="purchase">Record a purchase</button></span></div>` : ""}
-    <div class="dr-tiles">
-      ${tile("t-orange", "Extra paid on latest deliveries", d.extraCost, "item-8", "up")}
-      ${tile("t-navy", "Price hikes", d.alerts, "item-8", "bell")}
-      ${tile("t-teal", "Below target margin", d.belowTarget, "stock", "tag")}
-      ${tile("t-blue", "Low stock", d.lowStock, "stock", "box")}
-    </div>
-    <div class="dr-minis">
-      ${mini("Products", d.products, "grid", "c1", "stock")}
-      ${mini("Units in stock", d.totalStock, "box", "c2", "stock")}
-      ${mini("Target margin", pct(data.settings.target) + "%", "sliders", "c3", "item-7")}
-      ${mini("Alert threshold", pct(data.settings.threshold) + "%", "bell", "c4", "item-7")}
-    </div>
-    <div class="dr-cols">
-      <section class="card dr-col"><header><h3><span class="dr-h-icon c1">${icon("up")}</span>Price hikes</h3><button class="dr-link" type="button" data-go="item-8">View all</button></header>
-        ${data.alerts.length ? `<ul class="mini">${data.alerts.map((a, i) => `<li><button class="mini-btn ${a.id === selectedAlert ? "on" : ""}" type="button" data-pick="${esc(a.id)}">${avatar(a.product, i)}
-          <span class="mini-main"><b>${esc(a.product)}</b><small>${esc(a.supplier)} · ${esc(a.extra)} extra</small></span><span class="badge">${esc(a.rise)}</span></button></li>`).join("")}</ul>`
-          : `<p class="mini-empty">No price hikes right now</p>`}</section>
-      ${isWide() ? "" : detail}
-      <section class="card dr-col"><header><h3><span class="dr-h-icon c2">${icon("warn")}</span>Low stock products</h3><button class="dr-link" type="button" data-go="stock">View all</button></header>
-        ${miniList(low, (p) => "ID: " + esc(p.id), (p) => `<small>In stock</small><b class="num warn-num">${String(p.stock).padStart(2, "0")}</b>`, "Nothing is running low")}</section>
-      <section class="card dr-col"><header><h3><span class="dr-h-icon c3">${icon("tag")}</span>Below target margin</h3><button class="dr-link" type="button" data-go="stock">View all</button></header>
-        ${miniList(belowProducts(), (p) => `sells at RM${esc(p.price)}`, (p) => `<small>Margin</small><b class="num bad">${esc(p.margin)}</b>`, "Every product is on target")}</section>
-    </div>
-    ${isWide() ? detail : ""}`;
-}
-
-// 3. POSNova: filter chips, a grid of product cards (like a POS menu), and a side panel for the chosen product.
-function homeNova() {
-  const d = data.dashboard;
-  const filters = [["all", "All products", data.products.length, "grid"], ["hike", "Price hikes", d.alerts, "up"],
-    ["below", "Below target", d.belowTarget, "tag"], ["low", "Low stock", d.lowStock, "box"]];
-  const alertOf = (id) => data.alerts.find((a) => a.id === id);
-  const shown = data.products.filter((p) => novaFilter === "all" || (novaFilter === "hike" && alertOf(p.id))
-    || (novaFilter === "below" && p.below) || (novaFilter === "low" && p.low));
-  if (!data.products.some((p) => p.id === novaPick)) novaPick = data.alerts.length ? data.alerts[0].id : (data.products[0] || {}).id || "";
-  const picked = data.products.find((p) => p.id === novaPick);
-  const pickedAlert = picked && alertOf(picked.id);
-  if (pickedAlert) selectedAlert = pickedAlert.id;
-  const panel = !picked ? "" : pickedAlert ? alertCard(pickedAlert) : `<article class="nv-product">
-      <header>${avatar(picked.name, 0)}<div><h3>${esc(picked.name)}</h3><p>${esc(picked.id)} · no price hike</p></div></header>
-      <dl class="kv">
-        <div><dt>Sells at</dt><dd class="num">RM${esc(picked.price)}</dd></div>
-        <div><dt>Latest cost</dt><dd class="num">${picked.cost === "-" ? "Not bought yet" : "RM" + esc(picked.cost)}</dd></div>
-        <div><dt>Margin</dt><dd class="num ${picked.below ? "bad" : ""}">${esc(picked.margin)}</dd></div>
-        <div><dt>In stock</dt><dd class="num ${picked.low ? "bad" : ""}">${picked.stock}</dd></div></dl>
-      ${picked.lastPaid ? `<p class="hint">${esc(picked.lastPaid)}</p>` : ""}
-      <div class="nv-actions"><button class="primary" type="button" data-rec="purchase">${icon("plus")} Record purchase</button>
-      <button class="ghost" type="button" data-rec="sale">Record sale</button></div></article>`;
-  return `<header class="nv-head"><div><h1 class="page-title">Products</h1><p class="page-sub">Extra paid on the latest deliveries: <b class="num">${esc(d.extraCost)}</b></p></div>
+  const rows = data.alerts.map((a) => {
+    const on = a.id === selectedAlert;
+    return `<button class="bk-row ${on ? "on" : ""}" type="button" aria-expanded="${on}" data-pick="${esc(a.id)}">
+        <span class="bk-prod"><b>${esc(a.product)}</b><small>${esc(a.supplier)}</small></span>
+        <span class="bk-was"><small>was about</small><s class="ink">${esc(a.before)}</s></span>
+        <span class="bk-now"><small>now</small><span class="ink red">${esc(a.latest)}</span></span>
+        <span class="bk-rise">${esc(a.rise)}</span>
+        <span class="bk-extra"><small>extra paid</small><b class="num">${esc(a.extra)}</b></span></button>`
+      + (on && !isWide() ? `<div class="bk-inline">${alertCard(a)}</div>` : "");
+  }).join("");
+  return `<header class="page-head bk-head"><div><h1 class="page-title">Price hikes</h1>
+      <p class="page-sub">Each product's latest delivery, against the three before it</p></div>
       ${data.alerts.length ? languageSeg() : ""}</header>
-    <div class="nv-chips" role="radiogroup" aria-label="Show">${filters.map(([key, label, count, ic]) =>
-      `<button type="button" role="radio" aria-checked="${novaFilter === key}" data-filter="${key}"><span class="nv-chip-icon">${icon(ic)}</span>
-        <span><b>${esc(label)}</b><small>${count} ${count === 1 ? "item" : "items"}</small></span></button>`).join("")}</div>
-    <div class="nv-layout">
-      <div class="nv-grid">${shown.length ? shown.map((p, i) => {
-        const a = alertOf(p.id);
-        return `<button class="nv-card ${p.id === novaPick ? "on" : ""}" type="button" data-nv="${esc(p.id)}">
-          ${avatar(p.name, i)}<b>${esc(p.name)}</b><span class="nv-price num">RM${esc(p.price)}</span>
-          <span class="nv-tags">${a ? `<span class="badge">${esc(a.rise)}</span>` : ""}${p.below ? `<span class="nv-tag red">${esc(p.margin)}</span>` : ""}
-          <span class="nv-tag ${p.low ? "red" : ""}">${p.stock} left</span></span></button>`;
-      }).join("") : `<p class="mini-empty">Nothing in this group</p>`}</div>
-      <aside class="card nv-panel" id="nvPanel">${panel}</aside>
-    </div>`;
+    ${data.alerts.length ? `<section class="bk-sheet">
+      <div class="bk-cols" aria-hidden="true"><span>Product</span><span>Was</span><span>Now</span><span>Rise</span><span>Extra paid</span></div>
+      ${rows}
+      <div class="bk-total"><span>Total extra paid on the latest deliveries</span><b class="num kpi-value">${esc(d.extraCost)}</b></div>
+    </section>` : `<div class="card empty"><b>No price hikes right now</b>Every latest delivery is within ${esc(pct(data.settings.threshold))}% of the ones before it</div>`}
+    ${chosen && isWide() ? `<div class="card detail bk-detail">${alertCard(chosen)}</div>` : ""}
+    <div class="bk-links">
+      <button type="button" data-go="stock"><b class="num">${d.belowTarget}</b> products under your ${esc(pct(data.settings.target))}% target margin ${icon("right")}</button>
+      <button type="button" data-go="stock"><b class="num ${d.lowStock ? "red" : ""}">${d.lowStock}</b> running low (${d.lowLevel} or fewer left) ${icon("right")}</button>
+      <button type="button" data-rec="purchase">${icon("plus")} Record a delivery</button></div>`;
 }
 
-// 4. Untitled UI: a welcome header with actions, one wide chart card with bars and side figures, a product table, then the price-hike list.
-function homeUntitled() {
-  const d = data.dashboard;
-  // bar lengths only scale the drawing to the biggest amount; the amounts themselves come from Java
-  const amounts = data.alerts.map((a) => parseFloat(String(a.extra).replace(/[^0-9.]/g, "")) || 0);
-  const most = Math.max(1, ...amounts);
-  const statusCls = (s) => s === "OK" ? "ok" : s === "No purchase yet" ? "" : "warn";
-  return `<header class="ut-head"><div><h1 class="page-title">Welcome back, ${esc(data.user.name)}</h1>
-      <p class="page-sub">Track supplier costs, margins and stock in one place</p></div>
-      <div class="ut-actions"><button class="ghost" type="button" data-go="item-9">${icon("file")} Profit report</button>
-      <button class="primary" type="button" data-rec="purchase">${icon("plus")} Record</button></div></header>
-    <div class="ut-tabs"><button type="button" class="on">Overview</button><button type="button" data-go="item-8">Price hikes</button>
-      <button type="button" data-go="stock">Stock</button><button type="button" data-go="item-12">History</button></div>
-    <section class="card ut-chart">
-      <div class="ut-chart-main"><p class="ut-label">Extra paid on the latest deliveries</p>
-        <p class="ut-big"><b class="kpi-value">${esc(d.extraCost)}</b><span class="ut-delta">${icon("up")} ${d.alerts} ${d.alerts === 1 ? "product" : "products"}</span></p>
-        <div class="ut-bars">${data.alerts.map((a, i) => `<div class="ut-bar"><span class="ut-bar-name">${esc(a.product)}</span>
-          <span class="ut-bar-track"><span style="width:${(amounts[i] / most * 100).toFixed(0)}%"></span></span><span class="num">${esc(a.extra)}</span></div>`).join("")
-          || `<p class="mini-empty">No price hikes right now</p>`}</div></div>
-      <div class="ut-side">
-        <button type="button" data-go="item-8"><small>Price hikes</small><b class="kpi-value">${d.alerts}</b></button>
-        <button type="button" data-go="stock"><small>Below target margin</small><b class="kpi-value">${d.belowTarget}</b></button>
-        <button type="button" data-go="stock"><small>Low stock</small><b class="kpi-value ${d.lowStock ? "bad" : ""}">${d.lowStock}</b></button></div>
-    </section>
-    <section class="card ut-table"><header><h3>Products <span class="count">${d.products}</span></h3><button class="ghost small" type="button" data-go="stock">View all</button></header>
-      <div class="ut-row ut-th"><span>Product</span><span>Stock</span><span>Margin</span><span>Status</span></div>
-      ${data.products.map((p, i) => `<div class="ut-row"><span class="ut-prod">${avatar(p.name, i)}<span><b>${esc(p.name)}</b><small>${esc(p.id)}</small></span></span>
-        <span class="num ${p.low ? "bad" : ""}">${p.stock}</span><span class="num">${esc(p.margin)}</span><span><span class="status ${statusCls(p.status)}">${esc(p.status)}</span></span></div>`).join("")}
-    </section>
-    ${alertsSection("h2")}`;
-}
-
-const HOME_LAYOUTS = { supermart: homeSupermart, dreams: homeDreams, nova: homeNova, untitled: homeUntitled };
+const HOME_LAYOUTS = { ringgit: homeRinggit, buku: homeBuku };
 
 function bindLayoutExtras() {
   document.querySelectorAll("[data-rec]").forEach((b) => b.addEventListener("click", () => openRecord(b.dataset.rec)));
-  document.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => { novaFilter = b.dataset.filter; render(); }));
-  document.querySelectorAll("[data-nv]").forEach((b) => b.addEventListener("click", () => {
-    novaPick = b.dataset.nv;
-    render();
-    if (!isWide()) $("nvPanel").scrollIntoView({ block: "start", behavior: "smooth" });
-  }));
 }
 
 function drawStaffHome() {
@@ -680,7 +558,7 @@ function alertsSection(headTag) {
     const on = a.id === selectedAlert;
     return `<button class="trow ${on ? "on" : ""}" type="button" aria-expanded="${on}" data-pick="${esc(a.id)}">
         <span><b>${esc(a.product)}</b><small>${esc(a.supplier)}</small></span>
-        <span class="r"><span class="badge">${esc(a.rise)}</span></span><span class="r num">${esc(a.extra)}</span></button>`
+        <span class="r"><span class="badge">${esc(a.rise)}</span></span><span class="r num"><span class="note-tag ${noteOf(a.extra)}">${esc(a.extra)}</span></span></button>`
       + (on && !isWide() ? `<div class="detail-inline">${alertCard(a)}</div>` : "");
   }).join("");
   const table = `<div class="table"><div class="thead"><span>Product</span><span class="r">Rise</span><span class="r">Extra paid</span></div>${rows}</div>`;

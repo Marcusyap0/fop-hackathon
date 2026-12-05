@@ -641,6 +641,8 @@ public class WebServer implements HttpHandler {
             type = "image/svg+xml";
         } else if (path.endsWith(".png")) {
             type = "image/png";
+        } else if (path.endsWith(".woff2")) {
+            type = "font/woff2";
         }
         byte[] bytes = new byte[(int) file.length()];
         FileInputStream in = new FileInputStream(file);

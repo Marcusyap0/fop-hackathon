@@ -1,0 +1,89 @@
+/* Look "buku" (Buku 555): the towkay's pocket notebook. 555-red bar, ballpoint-blue actions, the old cost struck through
+   in blue ink, the new cost in red ink, the page total double-underlined. */
+@font-face { font-family: "Public Sans"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("../fonts/public-sans-latin.woff2") format("woff2"); }
+@font-face { font-family: "Kalam"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/kalam-400-latin.woff2") format("woff2"); }
+@font-face { font-family: "Kalam"; font-style: normal; font-weight: 700; font-display: swap; src: url("../fonts/kalam-700-latin.woff2") format("woff2"); }
+:root {
+  --bg: #f3f5f8; --card: #fff; --raised: #f6f8fb; --line: #e1e6ee; --line-strong: #c9d1dd;
+  --text: #1c2333; --text-2: #394257; --muted: #5d6578;
+  --primary: #1d3d8f; --primary-hover: #15306f; --red: #b3202a; --accent: #b3202a; --accent-text: #9a1b24; --accent-soft: #fbe9ea;
+  --badge: #fbe1e2; --badge-text: #8f1820; --negative: #b3202a;
+  --ink-blue: #1f43a3; --rule: #cfd8e6;
+  --shadow: 0 1px 2px rgba(28, 35, 51, .05), 0 0 0 1px #e1e6ee;
+  --font: "Public Sans", system-ui, sans-serif;
+}
+body { font-family: var(--font); }
+::selection { background: #d7e1f6; color: var(--text); }
+input, select { caret-color: var(--ink-blue); accent-color: var(--primary); }
+:focus-visible { outline-color: var(--primary); }
+html { scrollbar-color: #b8c3d8 transparent; }
+.top { background: var(--red); }
+.who { color: #f6cfd1; }
+.top .icon-btn:hover { background: #9a1b24; }
+.primary, .secondary { background: var(--primary); box-shadow: 0 1px 2px rgba(29, 61, 143, .3); }
+.primary:hover, .secondary:hover { background: var(--primary-hover); }
+input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(29, 61, 143, .13); }
+.page-title { font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+.section h2 { font-size: 16px; font-weight: 700; }
+.section .count { background: var(--accent-soft); color: var(--accent-text); }
+.tab.active { color: var(--red); }
+.tab-record, .tab-record svg.i { color: var(--primary); }
+.trow.on { background: #eef2fa; }
+.badge { background: var(--badge); color: var(--badge-text); }
+.red { color: var(--red); }
+@media (min-width: 1024px) {
+  .tabs { background: #fff; border-right: 1px solid var(--line); }
+  .tab:hover { background: var(--raised); }
+  .tab.active { background: var(--accent-soft); color: var(--red); box-shadow: none; }
+  .tab.active svg.i { color: var(--red); }
+  .tab-record { background: var(--primary); color: #fff; box-shadow: none; }
+  .tab-record svg.i { color: #fff; }
+}
+
+/* the notebook page of hikes */
+.bk-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; }
+.bk-sheet { background: #fff; border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+.bk-cols { display: none; }
+.bk-row {
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "prod rise" "was now" "extra extra";
+  gap: 6px 16px; width: 100%; padding: 14px 16px; border: 0; border-top: 1px solid var(--rule); background: none; text-align: left;
+  transition: background-color .15s var(--ease);
+}
+.bk-row:first-of-type { border-top: 0; }
+.bk-row:hover, .bk-row.on { background: #f3f6fc; }
+.bk-prod { grid-area: prod; min-width: 0; } .bk-was { grid-area: was; } .bk-now { grid-area: now; justify-self: end; text-align: right; }
+.bk-rise { grid-area: rise; justify-self: end; align-self: start; padding: 2px 8px; border-radius: 6px; background: var(--badge); color: var(--badge-text); font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; }
+.bk-extra { grid-area: extra; display: flex; justify-content: space-between; align-items: baseline; padding-top: 6px; border-top: 1px dashed var(--rule); }
+.bk-prod b { display: block; font-weight: 700; }
+.bk-prod small, .bk-row small { display: block; font-size: 12px; color: var(--muted); }
+.bk-extra small { display: inline; }
+.bk-extra b { font-weight: 700; }
+.ink { font-family: Kalam, cursive; font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+s.ink { color: var(--ink-blue); text-decoration-thickness: 2px; text-decoration-color: var(--ink-blue); }
+.ink.red { color: var(--red); font-weight: 700; padding-bottom: 1px; border-bottom: 3px double var(--red); }
+.bk-total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 16px; border-top: 2px solid var(--text); background: #fafbfd; font-weight: 650; }
+.bk-total b { font-size: 26px; font-weight: 800; padding-bottom: 2px; border-bottom: 4px double var(--text); }
+.bk-inline { padding: 4px 16px 18px; border-top: 1px solid var(--rule); }
+.bk-inline .alert-card header { display: none; }
+.bk-detail { margin-top: 16px; }
+.bk-links { display: grid; gap: 8px; margin-top: 16px; }
+.bk-links button { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 16px; border: 0; border-radius: 10px; background: #fff; box-shadow: var(--shadow); color: var(--text-2); text-align: left; }
+.bk-links button:hover { background: var(--raised); }
+.bk-links button svg.i:last-child { margin-left: auto; color: var(--muted); }
+.bk-links b { font-size: 20px; color: var(--text); }
+.bk-links b.red { color: var(--red); }
+.bk-links button:last-child { color: var(--primary); font-weight: 650; }
+@media (min-width: 1024px) {
+  .bk-cols, .bk-row { display: grid; grid-template-columns: minmax(0, 1.6fr) 120px 120px 90px 130px; grid-template-areas: none; align-items: center; gap: 16px; padding: 0 24px; }
+  .bk-cols { min-height: 40px; background: #fafbfd; border-bottom: 1px solid var(--rule); font-size: 12px; font-weight: 600; color: var(--muted); }
+  .bk-cols span:nth-child(n+2) { text-align: right; }
+  .bk-row { min-height: 72px; }
+  .bk-prod, .bk-was, .bk-now, .bk-rise, .bk-extra { grid-area: auto; }
+  .bk-was, .bk-now { justify-self: end; text-align: right; }
+  .bk-rise { align-self: center; }
+  .bk-row small { display: none; }
+  .bk-prod small { display: block; }
+  .bk-extra { justify-content: flex-end; padding: 0; border: 0; }
+  .bk-total { padding: 18px 24px; }
+  .bk-links { grid-template-columns: 1fr 1fr auto; }
+}
