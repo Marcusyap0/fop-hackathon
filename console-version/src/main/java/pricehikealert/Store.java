@@ -31,6 +31,9 @@ public class Store {
 
     private SaleRecord[] sales = new SaleRecord[MAX_RECORDS];
     private int saleCount = 0;
+    // Who saved the newest purchase / sale in this run, so Staff can undo only their own last record.
+    private String lastPurchaseBy = "";
+    private String lastSaleBy = "";
 
     /** Who logged in and who changed what, oldest first. */
     private HistoryRecord[] history = new HistoryRecord[MAX_HISTORY];
@@ -390,6 +393,9 @@ public class Store {
     public void recordPurchase(User user, String productId, String supplierId, int quantity, double unitCost)
             throws InvalidInputException, InvalidPriceException, IOException {
         Product product = getProduct(productId);
+        if (supplierId == null || supplierId.trim().length() == 0) {
+            throw new InvalidInputException("Choose a supplier.");
+        }
         getSupplier(supplierId);
         if (quantity <= 0) {
             throw new InvalidInputException("Quantity must be more than 0.");
@@ -402,8 +408,81 @@ public class Store {
         }
         addPurchaseRecord(new PurchaseRecord(product.getId(), supplierId.toUpperCase(), quantity, unitCost, today()));
         product.addStock(quantity);
+        lastPurchaseBy = user.getUsername();
         log(user, "Purchase: " + quantity + " x " + product.getName() + " (" + product.getId() + ") from "
-                + supplierId.toUpperCase() + " at " + rm(unitCost) + " each");
+                + supplierLabel(supplierId) + " at " + rm(unitCost) + " each");
+        save();
+    }
+
+    /**
+     * Cancels a purchase that was keyed in wrongly: removes the record and takes its units back out of stock.
+     * The Owner may cancel any purchase; Staff only the one they have just saved. The record at
+     * {@code index} must still be for this product and quantity, so a record that moved is never removed.
+     * The original history line stays, and a "Cancelled purchase" line is added under the user's name.
+     */
+    public void cancelPurchase(User user, int index, String productId, int quantity)
+            throws InvalidInputException, InsufficientStockException, PermissionDeniedException, IOException {
+        if (index < 0 || index >= purchaseCount || !purchases[index].getProductId().equalsIgnoreCase(productId)
+                || purchases[index].getQuantity() != quantity) {
+            throw new InvalidInputException("That purchase was not found. It may already be cancelled.");
+        }
+        boolean ownLastRecord = index == purchaseCount - 1 && user.getUsername().equals(lastPurchaseBy);
+        if (!user.canManagePricing() && !ownLastRecord) {
+            throw new PermissionDeniedException("Staff can only undo the purchase they have just saved. Ask the Owner to cancel older ones.");
+        }
+        PurchaseRecord record = purchases[index];
+        Product product = getProduct(record.getProductId());
+        if (product.getStock() < record.getQuantity()) {
+            throw new InsufficientStockException("Cannot cancel: " + record.getQuantity() + " x " + product.getName()
+                    + " were bought, but only " + product.getStock() + " are left (the rest were sold).");
+        }
+        product.removeStock(record.getQuantity());
+        for (int i = index; i < purchaseCount - 1; i++) { // close the gap so the order (and "latest cost") stays right
+            purchases[i] = purchases[i + 1];
+        }
+        purchaseCount--;
+        purchases[purchaseCount] = null;
+        if (index == purchaseCount) {
+            lastPurchaseBy = "";
+        }
+        log(user, "Cancelled purchase: " + record.getQuantity() + " x " + product.getName() + " (" + product.getId()
+                + ") from " + supplierLabel(record.getSupplierId()) + " at " + rm(record.getUnitCost()) + " on " + record.getDate());
+        save();
+    }
+
+    /** "Borong Jaya Trading (S001)" for the history; just the ID if that supplier is missing, so logging never fails. */
+    private String supplierLabel(String supplierId) {
+        try {
+            return getSupplier(supplierId).getName() + " (" + supplierId.toUpperCase() + ")";
+        } catch (InvalidInputException e) {
+            return supplierId.toUpperCase();
+        }
+    }
+
+    /** Cancels a sale that was keyed in wrongly: removes the record and puts its units back in stock. Same rules as cancelPurchase. */
+    public void cancelSale(User user, int index, String productId, int quantity)
+            throws InvalidInputException, PermissionDeniedException, IOException {
+        if (index < 0 || index >= saleCount || !sales[index].getProductId().equalsIgnoreCase(productId)
+                || sales[index].getQuantity() != quantity) {
+            throw new InvalidInputException("That sale was not found. It may already be cancelled.");
+        }
+        boolean ownLastRecord = index == saleCount - 1 && user.getUsername().equals(lastSaleBy);
+        if (!user.canManagePricing() && !ownLastRecord) {
+            throw new PermissionDeniedException("Staff can only undo the sale they have just saved. Ask the Owner to cancel older ones.");
+        }
+        SaleRecord record = sales[index];
+        Product product = getProduct(record.getProductId());
+        product.addStock(record.getQuantity());
+        for (int i = index; i < saleCount - 1; i++) {
+            sales[i] = sales[i + 1];
+        }
+        saleCount--;
+        sales[saleCount] = null;
+        if (index == saleCount) {
+            lastSaleBy = "";
+        }
+        log(user, "Cancelled sale: " + record.getQuantity() + " x " + product.getName() + " (" + product.getId()
+                + ") at " + rm(record.getUnitPrice()) + " on " + record.getDate());
         save();
     }
 
@@ -423,6 +502,7 @@ public class Store {
         product.removeStock(quantity); // throws if not enough stock, before anything is changed
         SaleRecord sale = new SaleRecord(product.getId(), quantity, product.getSellingPrice(), today());
         addSaleRecord(sale);
+        lastSaleBy = user.getUsername();
         log(user, "Sale: " + quantity + " x " + product.getName() + " (" + product.getId() + ") at "
                 + rm(sale.getUnitPrice()) + " each");
         save();
@@ -521,6 +601,8 @@ public class Store {
         supplierCount = 0;
         purchaseCount = 0;
         saleCount = 0;
+        lastPurchaseBy = "";
+        lastSaleBy = "";
         historyCount = 0; // the demo starts with an empty history ...
         files.loadAll(this);
         log(user, "Reset demo data"); // ... whose first line says who reset it

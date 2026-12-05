@@ -210,6 +210,24 @@ public class ProfitAnalyzer {
         return total;
     }
 
+    /**
+     * One line to show next to the unit-cost box, so whoever types a new cost can compare it with
+     * the last one, e.g. "Last paid RM12.20 to Ah Seng Wholesale on 2026-11-27".
+     */
+    public String getLastPaidText(String productId) {
+        PurchaseRecord last = getLatestPurchase(productId);
+        if (last == null) {
+            return "Not bought before";
+        }
+        String supplierName = last.getSupplierId();
+        try {
+            supplierName = store.getSupplier(last.getSupplierId()).getName();
+        } catch (InvalidInputException e) {
+            // the supplier is missing from suppliers.txt: show its ID instead
+        }
+        return String.format("Last paid RM%.2f to %s on %s", last.getUnitCost(), supplierName, last.getDate());
+    }
+
     /** Returns the most recent purchase record of this product, or null if it was never bought. */
     public PurchaseRecord getLatestPurchase(String productId) {
         PurchaseRecord[] purchases = store.getPurchases();

@@ -15,6 +15,9 @@ supplier raised the price; AI explains the numbers in plain words and drafts a m
    - Staff: `staff` / `staff123` (purchase, sale, stock; Owner-only items are locked)
    - Home shows the extra money paid because of price hikes, and one card per alert with its cost trend
      and the AI button. Purchases and sales are recorded on one Record page.
+   - Typo protection: the Record page shows the last price paid, the supplier must be chosen every time,
+     and "Undo last save" cancels a wrong record (stock goes back, and the history keeps both lines).
+     On the web page the Owner can also cancel any recent purchase or sale from History.
 3. Text menu instead of the GUI: right-click `ConsoleMain.java` > Run File.
 
 The program reads and writes files relative to this folder, so always run it from here

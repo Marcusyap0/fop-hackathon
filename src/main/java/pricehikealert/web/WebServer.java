@@ -229,7 +229,19 @@ public class WebServer implements HttpHandler {
                 json = json + (i > 0 ? "," : "") + "{\"time\":" + quote(history[i].getTime())
                         + ",\"user\":" + quote(history[i].getUsername()) + ",\"action\":" + quote(history[i].getAction()) + "}";
             }
-            return "{\"history\":" + json + "]}";
+            return "{\"history\":" + json + "],\"records\":" + recentRecordsJson() + "}";
+        }
+        if (action.equals("cancel")) {
+            boolean purchase = param("kind").equals("purchase");
+            store.checkMenuAccess(user, purchase ? 1 : 2);
+            int index = readInt("index", "Record");
+            int quantity = readInt("quantity", "Quantity");
+            if (purchase) {
+                store.cancelPurchase(user, index, param("product"), quantity);
+            } else {
+                store.cancelSale(user, index, param("product"), quantity);
+            }
+            return ok("Cancelled. Stock is back to " + store.getProduct(param("product")).getStock() + ".", false);
         }
         if (action.equals("reset")) {
             store.resetToDemo(user, DEMO_FOLDER);
@@ -275,6 +287,43 @@ public class WebServer implements HttpHandler {
     }
 
     /** Everything the page needs to draw itself. Owner-only data is only sent to the Owner. */
+    /** The newest purchases and sales (up to 5 of each, newest first), for the Owner's Cancel buttons on the History page. */
+    private String recentRecordsJson() {
+        String json = "[";
+        int shown = 0;
+        for (int i = store.getPurchaseCount() - 1; i >= 0 && i >= store.getPurchaseCount() - 5; i--) {
+            PurchaseRecord r = store.getPurchases()[i];
+            json = json + (shown > 0 ? "," : "") + undoJson("purchase", i, r.getProductId(), r.getQuantity()).replace("}",
+                    ",\"text\":" + quote(String.format("Purchase %s: %d x %s from %s at RM%.2f", r.getDate(), r.getQuantity(),
+                            productName(r.getProductId()), supplierName(r.getSupplierId()), r.getUnitCost())) + "}");
+            shown++;
+        }
+        for (int i = store.getSaleCount() - 1; i >= 0 && i >= store.getSaleCount() - 5; i--) {
+            SaleRecord r = store.getSales()[i];
+            json = json + (shown > 0 ? "," : "") + undoJson("sale", i, r.getProductId(), r.getQuantity()).replace("}",
+                    ",\"text\":" + quote(String.format("Sale %s: %d x %s at RM%.2f", r.getDate(), r.getQuantity(),
+                            productName(r.getProductId()), r.getUnitPrice())) + "}");
+            shown++;
+        }
+        return json + "]";
+    }
+
+    private String supplierName(String supplierId) {
+        try {
+            return store.getSupplier(supplierId).getName();
+        } catch (InvalidInputException e) {
+            return supplierId;
+        }
+    }
+
+    private String productName(String productId) {
+        try {
+            return store.getProduct(productId).getName();
+        } catch (InvalidInputException e) {
+            return productId;
+        }
+    }
+
     private String state(User user) {
         boolean owner = user.canManagePricing();
         String json = "{\"user\":{\"name\":" + quote(user.getUsername()) + ",\"role\":" + quote(user.getRole())
@@ -287,7 +336,7 @@ public class WebServer implements HttpHandler {
             Product p = store.getProducts()[i];
             json = json + (i > 0 ? "," : "") + "{\"id\":" + quote(p.getId()) + ",\"name\":" + quote(p.getName())
                     + ",\"price\":" + quote(String.format("%.2f", p.getSellingPrice())) + ",\"stock\":" + p.getStock()
-                    + ",\"low\":" + analyzer.isLowStock(p);
+                    + ",\"low\":" + analyzer.isLowStock(p) + ",\"lastPaid\":" + quote(analyzer.getLastPaidText(p.getId()));
             if (owner) {
                 String cost = "-";
                 String margin = "-";
@@ -384,19 +433,21 @@ public class WebServer implements HttpHandler {
         store.recordPurchase(user, productId, param("supplier"), readInt("quantity", "Quantity"), readDouble("cost", "Unit cost"));
         Product product = store.getProduct(productId);
         CostAlert alert = analyzer.checkForAlert(product);
+        String undo = undoJson("purchase", store.getPurchaseCount() - 1, product.getId(), readInt("quantity", "Quantity"));
         if (alert != null && user.canManagePricing()) { // only the Owner is told about price hikes
-            return ok(String.format("Saved. PRICE-HIKE ALERT: %s cost is up %.1f%% (RM%.2f -> RM%.2f).", product.getName(),
-                    alert.getIncreasePercent(), alert.getPreviousAverageCost(), alert.getLatestCost()), true);
+            return withUndo(ok(String.format("Saved. %s cost is up %.1f%% (RM%.2f -> RM%.2f).", product.getName(),
+                    alert.getIncreasePercent(), alert.getPreviousAverageCost(), alert.getLatestCost()), true), undo);
         }
-        return ok("Saved. " + product.getName() + " stock is now " + product.getStock() + ".", false);
+        return withUndo(ok("Saved. " + product.getName() + " stock is now " + product.getStock() + ".", false), undo);
     }
 
     private String sale(User user) throws Exception {
         store.checkMenuAccess(user, 2);
         SaleRecord sale = store.recordSale(user, param("product"), readInt("quantity", "Quantity"));
         Product product = store.getProduct(param("product"));
-        return ok(String.format("Saved: %d x RM%.2f = RM%.2f. %s stock left: %d.", sale.getQuantity(), sale.getUnitPrice(),
-                sale.getTotal(), product.getName(), product.getStock()), false);
+        return withUndo(ok(String.format("Saved: %d x RM%.2f = RM%.2f. %s stock left: %d.", sale.getQuantity(), sale.getUnitPrice(),
+                sale.getTotal(), product.getName(), product.getStock()), false),
+                undoJson("sale", store.getSaleCount() - 1, product.getId(), sale.getQuantity()));
     }
 
     private String simulate(User user) throws Exception {
@@ -518,6 +569,17 @@ public class WebServer implements HttpHandler {
             json = json + (i > 0 ? "," : "") + quote(items[i]);
         }
         return json + "]";
+    }
+
+    /** What the page sends back to cancel a record: its kind, position, product and quantity. */
+    private static String undoJson(String kind, int index, String productId, int quantity) {
+        return "{\"kind\":" + quote(kind) + ",\"index\":" + index + ",\"product\":" + quote(productId)
+                + ",\"quantity\":" + quantity + "}";
+    }
+
+    /** Adds the undo details to an ok(...) reply, so the page can offer an Undo button. */
+    private static String withUndo(String okJson, String undo) {
+        return okJson.substring(0, okJson.length() - 1) + ",\"undo\":" + undo + "}";
     }
 
     private static String ok(String message, boolean warning) {

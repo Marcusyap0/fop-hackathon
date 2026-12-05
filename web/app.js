@@ -85,16 +85,46 @@ async function api(action, params = {}) {
   return json;
 }
 
-function toast(kind, text, title) {
+// extra: { code: exception name shown small, undo: record Java said can be cancelled }
+function toast(kind, text, title, extra = {}) {
   const t = $("toast");
   t.className = "toast " + kind;
-  t.innerHTML = (title ? "<b>" + esc(title) + "</b>" : "") + esc(text);
+  t.innerHTML = (title ? "<b>" + esc(title) + "</b>" : "") + esc(text)
+    + (extra.code ? `<small class="code">${esc(extra.code)}</small>` : "")
+    + (extra.undo ? `<button class="toast-undo" type="button" id="undoBtn">Undo</button>` : "");
+  if (extra.undo) $("undoBtn").addEventListener("click", () => cancelRecord(extra.undo));
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.add("hidden"), kind === "ok" ? 4000 : 7000);
+  // a save with Undo, or a warning, stays long enough to read and act on
+  toast.timer = setTimeout(() => t.classList.add("hidden"), extra.undo || kind === "warn" ? 12000 : kind === "ok" ? 4000 : 7000);
+}
+
+// Java sends the exception's class name; people see a plain title, with the name kept in small print.
+const ERROR_TITLES = {
+  InvalidInputException: "Please check what you typed",
+  InvalidPriceException: "Please check the price",
+  InsufficientStockException: "Not enough stock",
+  PermissionDeniedException: "Owner only",
+  DuplicateIdException: "Already exists",
+  AIServiceException: "AI is not available",
+};
+
+function errorTitle(e) {
+  if (e.message === "Please log in again.") return "Signed out";
+  return ERROR_TITLES[e.error] || "Something went wrong";
 }
 
 function showError(e) {
-  toast("error", e.message || "Something went wrong.", e.error || "Error");
+  toast("error", e.message || "Something went wrong.", errorTitle(e), { code: e.error });
+}
+
+async function cancelRecord(record) {
+  try {
+    toast("ok", (await api("cancel", record)).message, "Cancelled");
+    await refresh();
+    if (view === "item-12") drawHistory();
+  } catch (e) {
+    showError(e);
+  }
 }
 
 // ---------- count-up animation ----------
@@ -204,12 +234,31 @@ function drawTabs() {
       + [4, 5, 6, 7, 8, 9, 10, 12].map(item).join("")
       + (data.user.owner ? `<button class="tab tab-reset" id="navReset" type="button">${icon("reset")}<span>Reset demo data</span></button>` : "");
     $("tabs").querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", () => openItem(Number(b.dataset.item))));
-    if (data.user.owner) $("navReset").addEventListener("click", resetDemo);
+    if (data.user.owner) $("navReset").addEventListener("click", (e) => confirmReset(e.currentTarget));
   }
   $("tabs").querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
     if (b.dataset.tab === "record") openRecord("purchase");
     else go(b.dataset.tab);
   }));
+}
+
+// For actions that destroy data: the first tap only asks, a second tap within 4 seconds does it.
+function confirmThen(button, question, action) {
+  if (button.dataset.armed) return action();
+  const label = button.querySelector("b") || button.querySelector("span") || button;
+  const before = label.textContent;
+  button.dataset.armed = "1";
+  button.classList.add("armed");
+  label.textContent = question;
+  setTimeout(() => {
+    delete button.dataset.armed;
+    button.classList.remove("armed");
+    label.textContent = before;
+  }, 4000);
+}
+
+function confirmReset(button) {
+  confirmThen(button, "Tap again to erase all records", resetDemo);
 }
 
 async function resetDemo() {
@@ -531,7 +580,7 @@ async function searchStock(q) {
     $("stockList").innerHTML = found.length ? found.map(productRow).join("")
       : `<li class="empty"><b>No product matches "${esc(q)}"</b>Try part of the name, like "milo", or an ID like P001</li>`;
   } catch (e) {
-    toast("error", e.message, e.error);
+    showError(e);
   }
 }
 
@@ -554,7 +603,7 @@ function drawMore() {
       ${icon("reset")}<span class="row-main"><b>Reset demo data</b><span>Puts the shop back to how it started</span></span></button></li></ul>` : ""}`;
   document.querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", () => openItem(Number(b.dataset.item))));
   if (owner) {
-    $("reset").addEventListener("click", resetDemo);
+    $("reset").addEventListener("click", (e) => confirmReset(e.currentTarget));
   }
 }
 
@@ -570,8 +619,8 @@ function productOptions() {
   return data.products.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.id)})</option>`).join("");
 }
 
-function supplierOptions() {
-  return data.suppliers.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
+function supplierOptions(placeholder) {
+  return (placeholder ? `<option value="">${esc(placeholder)}</option>` : "") + data.suppliers.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
 }
 
 // A form whose fields are sent to one API action; Java's reply is shown under it.
@@ -642,10 +691,18 @@ async function drawReport() {
 // Who logged in and who changed what, newest first. Java writes each line; the page only lists them.
 async function drawHistory() {
   subPage("History", "Every login and change, newest first, so you can see who keyed in a wrong delivery or price",
-    `<ul class="list" id="hist"><li class="empty">Loading...</li></ul>`);
+    `<p class="group-title">Recent purchases and sales</p><ul class="list" id="recent"><li class="empty">Loading...</li></ul>
+    <p class="group-title">Who did what</p><ul class="list" id="hist"><li class="empty">Loading...</li></ul>`);
   try {
     const reply = await api("history");
     if (!$("hist")) return;
+    $("recent").innerHTML = reply.records.length ? reply.records.map((r, i) => `<li class="row"><div class="row-main">
+      <b>${esc(r.text)}</b></div><button class="small danger" type="button" data-cancel="${i}">Cancel</button></li>`).join("")
+      : `<li class="empty"><b>No purchases or sales yet</b>Recorded deliveries and sales appear here</li>`;
+    $("recent").querySelectorAll("[data-cancel]").forEach((b) => b.addEventListener("click", () => {
+      const r = reply.records[Number(b.dataset.cancel)];
+      confirmThen(b, "Tap again to cancel", () => cancelRecord({ kind: r.kind, index: r.index, product: r.product, quantity: r.quantity }));
+    }));
     $("hist").innerHTML = reply.history.length ? reply.history.map((h) => `<li class="row"><div class="row-main">
       <b>${esc(h.action)}</b><span><span class="num">${esc(h.time)}</span> · ${esc(h.user)}</span></div></li>`).join("")
       : `<li class="empty"><b>No history yet</b>Logins and changes will appear here</li>`;
@@ -683,7 +740,7 @@ function drawSheet(keepProduct) {
     <form id="recordForm">
       <label>Product <select name="product" id="recProduct">${productOptions()}</select></label>
       <p class="sheet-info" id="recInfo"></p>
-      ${buy ? `<label>Supplier <select name="supplier">${supplierOptions()}</select></label>` : ""}
+      ${buy ? `<label>Supplier <select name="supplier">${supplierOptions("Choose supplier…")}</select></label>` : ""}
       <label>Quantity <input name="quantity" inputmode="numeric" placeholder="${buy ? "e.g. 10" : "e.g. 3"}" autocomplete="off"></label>
       ${buy ? `<label>Unit cost (RM) <input name="cost" inputmode="decimal" placeholder="e.g. 12.50" autocomplete="off"></label>` : ""}
       <p class="sheet-error hidden" id="recError" role="alert"></p>
@@ -694,7 +751,7 @@ function drawSheet(keepProduct) {
   if (keepProduct) $("recProduct").value = keepProduct;
   const info = () => {
     const p = data.products.find((x) => x.id === $("recProduct").value);
-    $("recInfo").textContent = p ? `${p.stock} in stock · sells at RM${p.price}` : "";
+    $("recInfo").textContent = p ? `${p.stock} in stock · sells at RM${p.price}` + (sheetMode === "purchase" ? `\n${p.lastPaid}` : "") : "";
   };
   info();
   $("recProduct").addEventListener("change", info);
@@ -710,11 +767,12 @@ function drawSheet(keepProduct) {
     try {
       const reply = await api(sheetMode, Object.fromEntries(new FormData(event.target)));
       closeSheet();
-      toast(reply.warning ? "warn" : "ok", reply.message, reply.warning ? "Price-hike alert" : "Saved");
+      toast(reply.warning ? "warn" : "ok", reply.message, reply.warning ? "Price-hike alert" : "Saved", { undo: reply.undo });
       await refresh();
     } catch (e) {
       // shown inside the sheet, so it never covers the Save button on a phone
-      $("recError").innerHTML = `<b>${esc(e.error || "Error")}</b>${esc(e.message || "Something went wrong.")}`;
+      $("recError").innerHTML = `<b>${esc(errorTitle(e))}</b>${esc(e.message || "Something went wrong.")}`
+        + (e.error ? `<small class="code">${esc(e.error)}</small>` : "");
       $("recError").classList.remove("hidden");
       button.disabled = false;
     }

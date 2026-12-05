@@ -189,6 +189,49 @@ public class SelfCheck {
         check("purchase raises stock 15 -> 20", store.findProduct("P006").getStock() == 20);
         check("P006 not alerted (10.50 -> 11.00 is +4.8%, below 10%)",
                 analyzer.checkForAlert(store.findProduct("P006")) == null);
+        // Cancelling records keyed in wrongly (the original history line stays, a "Cancelled" line is added)
+        int purchasesBefore = store.getPurchaseCount();
+        store.recordPurchase(staff, "P006", "S001", 5, 110.0); // typo: 110 instead of 11
+        store.cancelPurchase(staff, store.getPurchaseCount() - 1, "P006", 5);
+        check("staff can undo their own last purchase (stock back to 20)", store.findProduct("P006").getStock() == 20
+                && store.getPurchaseCount() == purchasesBefore
+                && store.getHistory(owner)[0].getAction().startsWith("Cancelled purchase: 5 x Kopi O"));
+        check("the typo's history line is kept", store.getHistory(owner)[1].getAction().indexOf("RM110.00") >= 0);
+        try {
+            store.cancelPurchase(staff, 0, store.getPurchases()[0].getProductId(), store.getPurchases()[0].getQuantity());
+            check("staff cannot cancel an older purchase", false);
+        } catch (PermissionDeniedException e) {
+            check("staff cannot cancel an older purchase", store.getPurchaseCount() == purchasesBefore);
+        }
+        try {
+            store.cancelPurchase(owner, 0, "P999", 1);
+            check("cancel with the wrong product is refused", false);
+        } catch (InvalidInputException e) {
+            check("cancel with the wrong product is refused", store.getPurchaseCount() == purchasesBefore);
+        }
+        int teh = store.findProduct("P004").getStock();
+        store.recordPurchase(owner, "P004", "S002", 3, 12.30);
+        store.recordSale(owner, "P004", teh + 3); // sell everything, including the 3 just bought
+        try {
+            store.cancelPurchase(owner, store.getPurchaseCount() - 1, "P004", 3);
+            check("cannot cancel a purchase whose units were sold", false);
+        } catch (InsufficientStockException e) {
+            check("cannot cancel a purchase whose units were sold", store.findProduct("P004").getStock() == 0);
+        }
+        store.cancelSale(owner, store.getSaleCount() - 1, "P004", teh + 3);
+        check("cancelling a sale puts the stock back", store.findProduct("P004").getStock() == teh + 3);
+        store.cancelPurchase(owner, store.getPurchaseCount() - 1, "P004", 3);
+        check("owner cancels the purchase, stock and count restored", store.findProduct("P004").getStock() == teh
+                && store.getPurchaseCount() == purchasesBefore && store.getSaleCount() == 6);
+        try {
+            store.recordPurchase(staff, "P006", "", 5, 11.0);
+            check("a purchase without a supplier is refused", false);
+        } catch (InvalidInputException e) {
+            check("a purchase without a supplier is refused", e.getMessage().equals("Choose a supplier."));
+        }
+        check("last paid text names supplier and price",
+                analyzer.getLastPaidText("P006").startsWith("Last paid RM11.00 to Borong Jaya Trading on "));
+
         String newId = store.createProduct(owner, "Kopi O 500g", 12.0);
         check("new product gets ID P007, next is P008", newId.equals("P007") && store.nextProductId().equals("P008"));
         store.updateSettings(owner, 25, 4);

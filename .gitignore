@@ -7,3 +7,6 @@ out/
 target/
 reports/
 ai_log.txt
+
+# design critique archives (local only)
+.impeccable/
