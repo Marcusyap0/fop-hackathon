@@ -404,4 +404,16 @@ form .sheet-info { margin: 0 0 16px; }
 @media (max-width: 420px) { .stat-cards .kpi-note { display: none; } .stat-cards .kpi-value { font-size: 22px; } }
 @media (min-width: 1024px) { .stat-cards { gap: 16px; } .stat-cards .kpi { padding: 18px 20px; } }
 
+/* ---------- short lists on the owner home ---------- */
+.mini { list-style: none; margin: 0; padding: 0; }
+.mini li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.mini li + li { border-top: 1px solid var(--line); }
+.mini-main { flex: 1; min-width: 0; }
+.mini-main b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-main small { display: block; color: var(--muted); font-size: 12.5px; }
+.mini-side { text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+.mini-side small { font-size: 12px; color: var(--muted); }
+.mini-empty { padding: 16px 0; color: var(--muted); }
+.mini-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px; margin: -6px; border: 0; border-radius: 10px; background: none; text-align: left; }
+.mini-btn:hover, .mini-btn.on { background: var(--raised); }
 .bad { color: var(--negative); }

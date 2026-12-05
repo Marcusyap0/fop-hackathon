@@ -346,42 +346,72 @@ function bindStats() {
 }
 
 function drawOwnerHome() {
-  $("page").innerHTML = homeRinggit();
+  $("page").innerHTML = homeDreams();
   bindStats();
   bindAlerts();
+  bindRecordButtons();
   if (!homeCounted) {
     homeCounted = true;
     countFigures($("page"));
   }
 }
 
-// ---------- owner home (Ringgit Note look): the extra money on a banknote band ----------
+// ---------- owner home (DreamsPOS style): coloured figure tiles, three short lists, the chosen hike's detail ----------
+// It only arranges what Java already worked out; the price-hike detail and AI flow are the shared alertCard.
 
-// Display only: which banknote colour tags an amount (the largest note that fits). The amount itself comes from Java.
-function noteOf(text) {
-  const rm = parseFloat(String(text).replace(/[^0-9.]/g, "")) || 0;
-  return rm >= 100 ? "n100" : rm >= 50 ? "n50" : rm >= 20 ? "n20" : rm >= 10 ? "n10" : rm >= 5 ? "n5" : "n1";
+// A short list inside a card: name, a line under it, a value on the right.
+function miniList(items, sub, side, empty) {
+  if (!items.length) return `<p class="mini-empty">${esc(empty)}</p>`;
+  return `<ul class="mini">${items.map((p) => `<li><span class="mini-main"><b>${esc(p.name)}</b><small>${sub(p)}</small></span>
+    <span class="mini-side">${side(p)}</span></li>`).join("")}</ul>`;
 }
 
-const stripRM = (text) => String(text).replace(/^RM/, "");
+const lowProducts = () => data.products.filter((p) => p.low);
+const belowProducts = () => data.products.filter((p) => p.below);
 
-// Ringgit Note: the extra money on a banknote band, hikes tagged in the note colour they cost.
-function homeRinggit() {
+function homeDreams() {
   const d = data.dashboard;
-  const fig = (label, value, target, bad) => `<button type="button" data-go="${target}"><span>${esc(label)}</span><b class="kpi-value ${bad ? "bad" : ""}">${esc(value)}</b></button>`;
-  return `<header class="page-head"><h1 class="page-title">Today at the counter</h1>
-      <p class="page-sub">Each product's latest delivery, against the three before it</p></header>
-    <section class="rg-band" aria-label="Extra paid on the latest deliveries">
-      <div class="rg-money"><p class="rg-label">Extra paid on the latest deliveries</p>
-        <p class="rg-figure"><span class="rg-cur">RM</span><b class="kpi-value">${esc(stripRM(d.extraCost))}</b></p>
-        <p class="rg-note">${d.alerts > 0 ? `<b>${d.alerts} ${d.alerts === 1 ? "supplier delivery" : "supplier deliveries"}</b> came in over your ${esc(pct(data.settings.threshold))}% line. Choose one below to draft the supplier a message.` : "No supplier raised a price past your line."}</p></div>
-      <div class="rg-side">
-        ${fig("Price hikes", d.alerts, "item-8")}
-        ${fig("Below " + pct(data.settings.target) + "% margin", d.belowTarget, "stock")}
-        ${fig("Low stock", d.lowStock, "stock", d.lowStock > 0)}</div>
-    </section>
-    ${alertsSection("h2")}
-    ${marginSection()}`;
+  const low = lowProducts();
+  if (!data.alerts.some((a) => a.id === selectedAlert)) selectedAlert = isWide() && data.alerts.length ? data.alerts[0].id : "";
+  const chosen = data.alerts.find((a) => a.id === selectedAlert);
+  const detail = chosen ? `<section class="dr-detail-wrap"><div class="section"><h2>${esc(chosen.product)}</h2>${languageSeg()}</div><div class="card dr-detail">${alertCard(chosen)}</div></section>` : "";
+  const tile = (cls, label, value, target, ic) => `<button class="dr-tile ${cls}" type="button" data-go="${target}">
+      <span class="dr-tile-icon">${icon(ic)}</span><span><small>${esc(label)}</small><b class="kpi-value">${esc(value)}</b></span></button>`;
+  const mini = (label, value, ic, cls, target) => `<button class="dr-mini" type="button" data-go="${target}"><span><b class="num">${esc(value)}</b><small>${esc(label)}</small></span>
+      <span class="dr-mini-icon ${cls}">${icon(ic)}</span><span class="dr-mini-foot">View all</span></button>`;
+  return `<header class="dr-head"><div><h1 class="page-title">Welcome, ${esc(data.user.name)}</h1>
+      <p class="page-sub">You have <b>${d.alerts} price ${d.alerts === 1 ? "hike" : "hikes"}</b> to check today</p></div>
+      <button class="primary" type="button" data-rec="purchase">${icon("plus")} Record purchase</button></header>
+    ${low.length ? `<div class="dr-strip" role="status">${icon("warn")}<span>Your product <b>${esc(low[0].name)}</b> is running low, only ${low[0].stock} left.
+      <button class="dr-link" type="button" data-rec="purchase">Record a purchase</button></span></div>` : ""}
+    <div class="dr-tiles">
+      ${tile("t-orange", "Extra paid on latest deliveries", d.extraCost, "item-8", "up")}
+      ${tile("t-navy", "Price hikes", d.alerts, "item-8", "bell")}
+      ${tile("t-teal", "Below target margin", d.belowTarget, "stock", "tag")}
+      ${tile("t-blue", "Low stock", d.lowStock, "stock", "box")}
+    </div>
+    <div class="dr-minis">
+      ${mini("Products", d.products, "grid", "c1", "stock")}
+      ${mini("Units in stock", d.totalStock, "box", "c2", "stock")}
+      ${mini("Target margin", pct(data.settings.target) + "%", "sliders", "c3", "item-7")}
+      ${mini("Alert threshold", pct(data.settings.threshold) + "%", "bell", "c4", "item-7")}
+    </div>
+    <div class="dr-cols">
+      <section class="card dr-col"><header><h3><span class="dr-h-icon c1">${icon("up")}</span>Price hikes</h3><button class="dr-link" type="button" data-go="item-8">View all</button></header>
+        ${data.alerts.length ? `<ul class="mini">${data.alerts.map((a) => `<li><button class="mini-btn ${a.id === selectedAlert ? "on" : ""}" type="button" data-pick="${esc(a.id)}">
+          <span class="mini-main"><b>${esc(a.product)}</b><small>${esc(a.supplier)} · ${esc(a.extra)} extra</small></span><span class="badge">${esc(a.rise)}</span></button></li>`).join("")}</ul>`
+          : `<p class="mini-empty">No price hikes right now</p>`}</section>
+      ${isWide() ? "" : detail}
+      <section class="card dr-col"><header><h3><span class="dr-h-icon c2">${icon("warn")}</span>Low stock products</h3><button class="dr-link" type="button" data-go="stock">View all</button></header>
+        ${miniList(low, (p) => "ID: " + esc(p.id), (p) => `<small>In stock</small><b class="num warn-num">${String(p.stock).padStart(2, "0")}</b>`, "Nothing is running low")}</section>
+      <section class="card dr-col"><header><h3><span class="dr-h-icon c3">${icon("tag")}</span>Below target margin</h3><button class="dr-link" type="button" data-go="stock">View all</button></header>
+        ${miniList(belowProducts(), (p) => `sells at RM${esc(p.price)}`, (p) => `<small>Margin</small><b class="num bad">${esc(p.margin)}</b>`, "Every product is on target")}</section>
+    </div>
+    ${isWide() ? detail : ""}`;
+}
+
+function bindRecordButtons() {
+  document.querySelectorAll("[data-rec]").forEach((b) => b.addEventListener("click", () => openRecord(b.dataset.rec)));
 }
 
 function drawStaffHome() {
@@ -495,7 +525,7 @@ function alertsSection(headTag) {
     const on = a.id === selectedAlert;
     return `<button class="trow ${on ? "on" : ""}" type="button" aria-expanded="${on}" data-pick="${esc(a.id)}">
         <span><b>${esc(a.product)}</b><small>${esc(a.supplier)}</small></span>
-        <span class="r"><span class="badge">${esc(a.rise)}</span></span><span class="r"><span class="num note-tag ${noteOf(a.extra)}">${esc(a.extra)}</span></span></button>`
+        <span class="r"><span class="badge">${esc(a.rise)}</span></span><span class="r num">${esc(a.extra)}</span></button>`
       + (on && !isWide() ? `<div class="detail-inline">${alertCard(a)}</div>` : "");
   }).join("");
   const table = `<div class="table"><div class="thead"><span>Product</span><span class="r">Rise</span><span class="r">Extra paid</span></div>${rows}</div>`;
