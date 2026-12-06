@@ -39,10 +39,10 @@ calculations stay in Java. Run it locally: right-click `web/WebServer.java` > Ru
 Online it runs on Render from the `Dockerfile` (`render.yaml` sets it up). The API key is given to Render as the
 environment variable `ILMU_API_KEY` and written into `config.txt` when the server starts; it is never in GitHub.
 On the free plan the server sleeps after 15 idle minutes and starts again from the demo data. The Owner's
-"Reset demo data" button (under More on a phone, at the bottom of the sidebar on a computer) restores the demo data at any time, and AI requests are limited
+"Reset demo data" button (under More on a phone, at the bottom of the sidebar on a computer, and it needs a second tap to confirm) restores the demo data at any time, and AI requests are limited
 to 30 per hour to protect the API credit.
 
-The web page uses a shop-admin style based on Shopify Polaris (dark top bar, grey page, white cards, orange badges for price rises, Inter font). The Swing GUI still uses the earlier navy + orange style in `DESIGN.md`.
+The web page uses a calm soft-cream and light-teal style (Archivo font, cream background, white cards, teal buttons, coral for the latest price rise; see `web/dreams.css`). The Swing GUI keeps its own navy + orange theme in `gui/Theme.java`.
 
 ## Setting up the AI (for evaluators)
 

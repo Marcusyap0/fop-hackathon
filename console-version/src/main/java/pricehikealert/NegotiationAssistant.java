@@ -21,9 +21,9 @@ public class NegotiationAssistant {
 
     /** How each language is described to the AI, in the same order as LANGUAGES. */
     private static final String[] LANGUAGE_INSTRUCTIONS = {
-        "Bahasa Melayu",
+        "Malaysian Bahasa Melayu as used in Malaysia (not Indonesian: say 'boleh', 'kedai', 'harga', never 'bisa', 'toko', 'kamu')",
         "English",
-        "casual Malaysian WhatsApp Manglish: mostly English sentences with some Malay words mixed in (e.g. boss, boleh, sikit, lah, tolong), like a real Malaysian shop owner texting"
+        "casual Malaysian WhatsApp Manglish: mostly English sentences with a few Malay words mixed in (e.g. boss, boleh, sikit, lah, tolong), like a real Malaysian shop owner texting"
     };
 
     private Store store;
@@ -80,7 +80,8 @@ public class NegotiationAssistant {
                 + "MESSAGE: a short, polite WhatsApp message written BY the shop owner TO " + supplierName
                 + ", asking them to keep or lower the price. Rules for the message: "
                 + "start by greeting " + supplierName + " by name; "
-                + "write in " + LANGUAGE_INSTRUCTIONS[languageIndex] + "; "
+                + "write the whole message in " + LANGUAGE_INSTRUCTIONS[languageIndex] + "; "
+                + "use the Latin alphabet only (no Chinese or other scripts); "
                 + "mention the old and new cost; "
                 + "only if a lower price from another supplier is given above, mention that price politely, without naming that supplier; "
                 + "never mention the shop's selling price, profit margin or target margin (that is private to the owner); "

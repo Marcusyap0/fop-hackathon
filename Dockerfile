@@ -13,4 +13,4 @@ COPY web web
 COPY demo-data demo-data
 COPY demo-data data
 # config.txt is written at start-up from environment variables, so the key never enters GitHub.
-CMD sh -c 'printf "apiUrl=https://api.ilmu.ai/v1/chat/completions\nmodel=${ILMU_MODEL:-ilmu-v3.1}\nkey=${ILMU_API_KEY}\nmaxCallsPerHour=${AI_MAX_PER_HOUR:-30}\n" > config.txt && exec java -Xmx300m -cp app.jar pricehikealert.web.WebServer'
+CMD sh -c 'printf "%s\n" "apiUrl=https://api.ilmu.ai/v1/chat/completions" "model=${ILMU_MODEL:-ilmu-v3.1}" "key=${ILMU_API_KEY}" "maxCallsPerHour=${AI_MAX_PER_HOUR:-30}" > config.txt && exec java -Xmx300m -cp app.jar pricehikealert.web.WebServer'

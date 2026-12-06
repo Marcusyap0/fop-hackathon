@@ -32,6 +32,10 @@ public class AlertsPage extends Page {
 
     @Override
     public void refresh() {
+        model.setRowCount(0);
+        if (!app.getUser().canManagePricing()) {
+            return;   // the menu already hides this page from Staff; this is a second guard
+        }
         Store store = app.getStore();
         ProfitAnalyzer analyzer = app.getAnalyzer();
         CostAlert[] alerts = analyzer.getAllAlerts();

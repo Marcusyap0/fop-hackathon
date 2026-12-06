@@ -57,7 +57,8 @@ const pct = (v) => String(v).replace(/\.0$/, "");
 // Message language for every AI request (index into NegotiationAssistant.LANGUAGES), remembered on this device.
 let msgLang = Number(localStorage.getItem("msgLang") || 0);   // Malay until the owner picks another
 let selectedAlert = "";   // product ID shown in the detail panel on wide screens
-const aiReplies = {};     // last AI reply per product ID, so it stays when switching alerts
+const aiReplies = {};     // last AI reply per product and language ("P001:0"), so it stays when switching alerts
+const replyKey = (id) => id + ":" + msgLang;
 
 // Wide screens (computer, iPad landscape) get a full sidebar and a two-column home page.
 const wideQuery = window.matchMedia("(min-width: 1024px)");
@@ -90,12 +91,11 @@ async function api(action, params = {}) {
   return json;
 }
 
-// extra: { code: exception name shown small, undo: record Java said can be cancelled }
+// extra: { undo: record Java said can be cancelled }
 function toast(kind, text, title, extra = {}) {
   const t = $("toast");
   t.className = "toast " + kind;
   t.innerHTML = (title ? "<b>" + esc(title) + "</b>" : "") + esc(text)
-    + (extra.code ? `<small class="code">${esc(extra.code)}</small>` : "")
     + (extra.undo ? `<button class="toast-undo" type="button" id="undoBtn">Undo</button>` : "");
   if (extra.undo) $("undoBtn").addEventListener("click", () => cancelRecord(extra.undo));
   clearTimeout(toast.timer);
@@ -103,7 +103,7 @@ function toast(kind, text, title, extra = {}) {
   toast.timer = setTimeout(() => t.classList.add("hidden"), extra.undo || kind === "warn" ? 12000 : kind === "ok" ? 4000 : 7000);
 }
 
-// Java sends the exception's class name; people see a plain title, with the name kept in small print.
+// Java sends the exception's class name; people only see a plain title for it.
 const ERROR_TITLES = {
   InvalidInputException: "Please check what you typed",
   InvalidPriceException: "Please check the price",
@@ -119,7 +119,7 @@ function errorTitle(e) {
 }
 
 function showError(e) {
-  toast("error", e.message || "Something went wrong.", errorTitle(e), { code: e.error });
+  toast("error", e.message || "Something went wrong.", errorTitle(e));
 }
 
 async function cancelRecord(record) {
@@ -235,8 +235,7 @@ function drawTabs() {
       return `<button class="tab ${on ? "active" : ""} ${locked ? "locked" : ""}" data-item="${n}" type="button">${icon(locked ? "lock" : ITEM_ICONS[n])}<span>${esc(text)}</span></button>`;
     };
     $("tabs").innerHTML = record + tab("home", "Home", "home", active === "home") + tab("stock", "Stock", "box", active === "stock")
-      + (data.user.owner ? "" : `<p class="nav-title">Owner tools (locked)</p>`)
-      + NAV_GROUPS.map((g) => `<p class="nav-title">${g[0]}</p>` + g[1].map(item).join("")).join("")
+      + NAV_GROUPS.map((g) => `<p class="nav-title">${g[0]}${data.user.owner ? "" : " (Owner only)"}</p>` + g[1].map(item).join("")).join("")
       // reset lives under Settings, away from everyday buttons; it still needs a second tap
       + (data.user.owner ? `<button class="tab tab-reset" id="navReset" type="button">${icon("reset")}<span>Reset demo data</span></button>` : "");
     $("tabs").querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", () => openItem(Number(b.dataset.item))));
@@ -429,9 +428,9 @@ function hikePanel(a) {
         <p class="hp-rise"><span class="badge">${icon("up")}${esc(a.rise)}</span> vs earlier average</p></div>
       ${costChart(a)}
       ${a.cheapest === "-" ? "" : `<p class="cheap"><span class="badge info">Cheapest latest price ${esc(a.cheapest)}</span></p>`}
-      <div class="hp-actions"><button class="primary ai-go" type="button">${aiButtonText(!!aiReplies[a.id])}</button>
+      <div class="hp-actions"><button class="primary ai-go" type="button">${aiButtonText(!!aiReplies[replyKey(a.id)])}</button>
         <button class="ghost" type="button" data-price="${esc(a.id)}">${icon("tag")} Adjust price</button>${languageSeg()}</div>
-      <div class="ai-out ${aiReplies[a.id] ? "" : "hidden"}">${aiReplies[a.id] ? replyHtml(aiReplies[a.id]) : ""}</div>
+      <div class="ai-out ${aiReplies[replyKey(a.id)] ? "" : "hidden"}">${aiReplies[replyKey(a.id)] ? replyHtml(aiReplies[replyKey(a.id)]) : ""}</div>
     </article>`;
 }
 
@@ -506,8 +505,7 @@ function bindLanguage() {
   document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => {
     msgLang = Number(b.dataset.lang);
     localStorage.setItem("msgLang", msgLang);
-    document.querySelectorAll("[data-lang]").forEach((x) => x.setAttribute("aria-checked", String(Number(x.dataset.lang) === msgLang)));
-    document.querySelectorAll(".ai-go .lang-name").forEach((x) => { x.textContent = SHORT_LANG[msgLang]; });
+    render();   // shows the draft in the new language, or none yet
   }));
 }
 
@@ -529,8 +527,8 @@ function alertCard(a) {
         <div><dt>Extra paid on this delivery</dt><dd class="num key">${esc(a.extra)}</dd></div>
         <div><dt>Margin now</dt><dd class="num">${esc(a.margin)}</dd></div>
       </dl>
-      <button class="primary ai-go" type="button">${aiButtonText(!!aiReplies[a.id])}</button>
-      <div class="ai-out ${aiReplies[a.id] ? "" : "hidden"}">${aiReplies[a.id] ? replyHtml(aiReplies[a.id]) : ""}</div>
+      <button class="primary ai-go" type="button">${aiButtonText(!!aiReplies[replyKey(a.id)])}</button>
+      <div class="ai-out ${aiReplies[replyKey(a.id)] ? "" : "hidden"}">${aiReplies[replyKey(a.id)] ? replyHtml(aiReplies[replyKey(a.id)]) : ""}</div>
     </article>`;
 }
 
@@ -575,7 +573,7 @@ function bindAlerts() {
 function replyHtml(reply) {
   if (!reply.ok) {
     return `<div class="ai-note"><b>AI is off right now, so here is a ready message you can edit</b>
-      It uses the same numbers. Everything else in the app still works.<small class="code">AIServiceException: ${esc(reply.reason)}</small></div>
+      It uses the same numbers. Everything else in the app still works.<small class="code">${esc(reply.reason)}</small></div>
       <div class="msg-head"><p class="ai-label">Message for the supplier</p>
       <button class="ghost small copy" type="button">${icon("copy")} Copy</button></div>
       <div class="msg">${esc(reply.message)}</div>`;
@@ -591,7 +589,7 @@ function bindCopy(card) {
   if (!copy) return;
   copy.addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(aiReplies[card.dataset.id].message);
+      await navigator.clipboard.writeText(aiReplies[replyKey(card.dataset.id)].message);
       toast("ok", "Copied. Paste it into WhatsApp.");
     } catch (e) {
       toast("warn", "Copy is blocked here. Select the text and copy it by hand.");
@@ -607,8 +605,9 @@ async function askAI(card) {
   out.classList.remove("hidden");
   out.innerHTML = `<div class="ai-note">Writing your message to the supplier. This takes a few seconds.</div>`;
   try {
+    const key = replyKey(card.dataset.id);   // the language asked for, even if the owner switches while waiting
     const reply = await api("ai", { product: card.dataset.id, language: msgLang });
-    aiReplies[card.dataset.id] = reply;
+    aiReplies[key] = reply;
     out.innerHTML = replyHtml(reply);
     bindCopy(card);
     if (reply.ok) toast("ok", "The message is also saved in the AI log.", "Message ready");
@@ -713,7 +712,7 @@ function supplierOptions(placeholder) {
 }
 
 // A form whose fields are sent to one API action; Java's reply is shown under it.
-function formPage(heading, sub, fields, buttonText, action) {
+function formPage(heading, sub, fields, buttonText, action, after) {
   subPage(heading, sub, `<form class="card" id="f">${fields}<button class="primary wide" type="submit">${esc(buttonText)}</button>
     <div class="result hidden" id="result" role="status"></div></form>`);
   $("f").addEventListener("submit", async (event) => {
@@ -727,12 +726,13 @@ function formPage(heading, sub, fields, buttonText, action) {
       // adding a product or supplier, or changing a price, is done: empty the boxes so it is not saved twice
       if (["product", "supplier", "price"].includes(action)) event.target.querySelectorAll("input").forEach((i) => { i.value = ""; });
       data = await api("state");
+      if ($("nextId")) $("nextId").textContent = action === "product" ? data.nextProductId : data.nextSupplierId;
+      if (after) after(reply);
     } catch (e) {
       // the error stays next to the form that caused it
       $("result").className = "result error";
       $("result").setAttribute("role", "alert");
-      $("result").innerHTML = `<b>${esc(errorTitle(e))}</b>${esc(e.message || "Something went wrong.")}`
-        + (e.error ? `<small class="code">${esc(e.error)}</small>` : "");
+      $("result").innerHTML = `<b>${esc(errorTitle(e))}</b>${esc(e.message || "Something went wrong.")}`;
     }
     button.disabled = false;
   });
@@ -740,18 +740,22 @@ function formPage(heading, sub, fields, buttonText, action) {
 
 const ITEM_PAGES = {
   4: () => formPage("Add a product", "New products start with 0 stock. Record a purchase to add stock",
-    `<p class="sheet-info">The product ID (like P007) is made for you, so nobody can type it wrong</p>
-     <label>Product name <input name="name" autocomplete="off"></label>
-     <label>Selling price (RM) <input name="price" inputmode="decimal" autocomplete="off"></label>`, "Add product", "product"),
+    `<p class="sheet-info">This product will get ID <b id="nextId">${esc(data.nextProductId)}</b>. IDs are made for you, so nobody can type one wrong</p>
+     <label>Product name <input name="name" placeholder="e.g. Teh Tarik 3in1" autocomplete="off"></label>
+     <label>Selling price (RM) <input name="price" inputmode="decimal" placeholder="e.g. 15.90" autocomplete="off"></label>`, "Add product", "product"),
   5: () => formPage("Add a supplier", "Suppliers appear in the purchase form and the price comparison",
-    `<p class="sheet-info">The supplier ID (like S004) is made for you</p>
-     <label>Supplier name <input name="name" autocomplete="off"></label>
+    `<p class="sheet-info">This supplier will get ID <b id="nextId">${esc(data.nextSupplierId)}</b>. IDs are made for you</p>
+     <label>Supplier name <input name="name" placeholder="e.g. Syarikat Maju Sdn Bhd" autocomplete="off"></label>
      <label>Phone number <input name="contact" type="tel" inputmode="tel" placeholder="e.g. 012-3456789" autocomplete="off"></label>`, "Add supplier", "supplier"),
   6: () => {
-    formPage("Change selling price", "Only the owner can change prices. The stock page shows cost and margin",
-      `<label>Product <select name="product">${productOptions(pricePick)}</select></label>
-       <label>New selling price (RM) <input name="price" inputmode="decimal" autocomplete="off"></label>`, "Save price", "price");
+    formPage("Change selling price", "Only the owner can change prices",
+      `<label>Product <select name="product" id="priceProduct">${productOptions(pricePick)}</select></label>
+       <p class="sheet-info" id="priceInfo"></p>
+       <label>New selling price (RM) <input name="price" inputmode="decimal" placeholder="e.g. 35.90" autocomplete="off"></label>`,
+      "Save price", "price", priceInfo);
     pricePick = "";
+    $("priceProduct").addEventListener("change", priceInfo);
+    priceInfo();
   },
   7: () => formPage(itemLabel(7),
     "Products below the target margin are flagged. A cost rise above the threshold creates a price-hike alert",
@@ -764,10 +768,35 @@ const ITEM_PAGES = {
   },
   9: drawReport,
   12: drawHistory,
-  10: () => formPage("Pricing simulation", "Try a target margin and see the price you would need. Nothing is changed",
+  10: () => formPage("Pricing simulation", "Try a target margin and see the price you would need. Nothing changes until you tap the price button",
     `<label>Product <select name="product">${productOptions()}</select></label>
-     <label>Target margin to test (%) <input name="target" inputmode="decimal" value="${esc(data.settings.target)}"></label>`, "Calculate", "simulate"),
+     <label>Target margin to test (%) <input name="target" inputmode="decimal" value="${esc(data.settings.target)}"></label>`, "Calculate", "simulate", offerApply),
 };
+
+// Under the product on the price form: what it sells at now, and its latest cost and margin (all from Java).
+function priceInfo() {
+  const p = data.products.find((x) => x.id === $("priceProduct").value);
+  if (!p) return;
+  $("priceInfo").textContent = `Sells at RM${p.price} now` + (p.cost === "-" ? " · not bought yet" : ` · latest cost RM${p.cost} · margin ${p.margin}`);
+}
+
+// After a simulation: one button that changes the selling price to the suggested one, without leaving the page.
+function offerApply(reply) {
+  if (!reply.apply) return;
+  const name = data.products.find((p) => p.id === reply.apply.product).name;
+  $("result").insertAdjacentHTML("beforeend", `<button class="primary apply-price" type="button" id="applyPrice">${icon("tag")} Sell ${esc(name)} at RM${esc(reply.apply.price)}</button>`);
+  $("applyPrice").addEventListener("click", async (e) => {
+    e.currentTarget.disabled = true;
+    try {
+      const done = await api("price", reply.apply);
+      $("result").textContent = done.message;
+      data = await api("state");
+    } catch (err) {
+      showError(err);
+      e.currentTarget.disabled = false;
+    }
+  });
+}
 
 async function drawReport() {
   subPage("Profit report", "Margin = (selling price - latest cost) / selling price. Target margin " + pct(data.settings.target) + "%",
@@ -798,15 +827,21 @@ async function drawReport() {
 // Who logged in and who changed what, newest first. Java writes each line; the page only lists them.
 async function drawHistory() {
   subPage("History", "Every login and change, newest first, so you can see who keyed in a wrong delivery or price",
-    `<p class="group-title">Recent purchases and sales</p><ul class="list" id="recent"><li class="empty">Loading...</li></ul>
+    `<p class="group-title">Latest purchases</p><ul class="list" id="recentBuy"><li class="empty">Loading...</li></ul>
+    <p class="group-title">Latest sales</p><ul class="list" id="recentSell"><li class="empty">Loading...</li></ul>
     <p class="group-title">Who did what</p><ul class="list" id="hist"><li class="empty">Loading...</li></ul>`);
   try {
     const reply = await api("history");
     if (!$("hist")) return;
-    $("recent").innerHTML = reply.records.length ? reply.records.map((r, i) => `<li class="row"><div class="row-main">
-      <b>${esc(r.text)}</b></div><button class="small danger" type="button" data-cancel="${i}">Cancel</button></li>`).join("")
-      : `<li class="empty"><b>No purchases or sales yet</b>Recorded deliveries and sales appear here</li>`;
-    $("recent").querySelectorAll("[data-cancel]").forEach((b) => b.addEventListener("click", () => {
+    const list = (kind, none) => {
+      const rows = reply.records.map((r, i) => [r, i]).filter(([r]) => r.kind === kind);
+      return rows.length ? rows.map(([r, i]) => `<li class="row"><div class="row-main">
+        <b>${esc(r.text)}</b></div><button class="small danger" type="button" data-cancel="${i}">Cancel</button></li>`).join("")
+        : `<li class="empty"><b>${none}</b></li>`;
+    };
+    $("recentBuy").innerHTML = list("purchase", "No purchases yet");
+    $("recentSell").innerHTML = list("sale", "No sales yet");
+    $("page").querySelectorAll("[data-cancel]").forEach((b) => b.addEventListener("click", () => {
       const r = reply.records[Number(b.dataset.cancel)];
       const { text, ...record } = r; // everything Java sent except the display text
       confirmThen(b, "Tap again to cancel", () => cancelRecord(record));
@@ -896,8 +931,7 @@ function drawSheet(keepProduct) {
       await refresh();
     } catch (e) {
       // shown inside the sheet, so it never covers the Save button on a phone
-      $("recError").innerHTML = `<b>${esc(errorTitle(e))}</b>${esc(e.message || "Something went wrong.")}`
-        + (e.error ? `<small class="code">${esc(e.error)}</small>` : "");
+      $("recError").innerHTML = `<b>${esc(errorTitle(e))}</b>${esc(e.message || "Something went wrong.")}`;
       $("recError").classList.remove("hidden");
       button.disabled = false;
     }

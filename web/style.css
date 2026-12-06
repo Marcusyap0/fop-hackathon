@@ -32,7 +32,7 @@ body { font: 14px/1.45 var(--font); font-feature-settings: "cv11"; color: var(--
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 2px solid #005bd3; outline-offset: 2px; }
-::selection { background: #e3e3e3; color: var(--text); }
+::selection { background: #1d6fd8; color: #fff; }   /* like a normal web page */
 input, select { caret-color: var(--text); accent-color: var(--primary); }
 h1, h2, h3, h4, p { margin: 0; }
 .num { font-variant-numeric: tabular-nums; letter-spacing: 0; }
@@ -85,7 +85,7 @@ input:focus, select:focus { outline: none; border-color: var(--text); box-shadow
   .login { grid-template-columns: minmax(440px, 1fr) 1.2fr; }
   .login-main { margin: 0 0 0 auto; padding: 48px 64px; max-width: 560px; justify-content: center; }
   .login-main h1 { margin-top: 64px; font-size: 40px; }
-  .login-preview { display: flex; align-items: center; padding: 48px; background: var(--bg); border-left: 1px solid var(--line); }
+  .login-preview { display: flex; align-items: center; justify-content: center; padding: 48px; background: var(--bg); border-left: 1px solid var(--line); }
 }
 .preview { width: 100%; max-width: 560px; background: var(--card); border-radius: 12px; box-shadow: var(--shadow), 0 8px 24px rgba(0, 0, 0, .06); padding: 24px; }
 .preview .kpi-label { margin-bottom: 4px; }
@@ -138,7 +138,7 @@ input:focus, select:focus { outline: none; border-color: var(--text); box-shadow
   .nav-title { display: block; margin: 20px 8px 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
   .tab-reset { display: flex; margin-top: auto; color: var(--negative); }
   .tab-reset svg.i { color: var(--negative); }
-  .page { margin-left: 240px; max-width: none; padding: 24px 32px 48px; }
+  .page { margin-left: 240px; max-width: none; padding: 24px 32px 96px; }   /* room under the last card for the toast */
   .page > * { max-width: 1200px; margin-left: auto; margin-right: auto; }
   .back { display: none !important; }
 }

@@ -296,22 +296,65 @@ public class WebServer implements HttpHandler {
     /** The newest purchases and sales (up to 5 of each, newest first), for the Owner's Cancel buttons on the History page. */
     private String recentRecordsJson() {
         String json = "[";
-        int shown = 0;
-        for (int i = store.getPurchaseCount() - 1; i >= 0 && i >= store.getPurchaseCount() - 5; i--) {
+        int[] purchases = newestByDate(purchaseDates());
+        for (int k = 0; k < purchases.length; k++) {
+            int i = purchases[k];
             PurchaseRecord r = store.getPurchases()[i];
-            json = json + (shown > 0 ? "," : "") + purchaseJson(i).replace("}",
-                    ",\"text\":" + quote(String.format("Purchase %s: %d x %s from %s at RM%.2f", r.getDate(), r.getQuantity(),
+            json = json + (k > 0 ? "," : "") + purchaseJson(i).replace("}",
+                    ",\"text\":" + quote(String.format("%s: %d x %s from %s at RM%.2f", r.getDate(), r.getQuantity(),
                             productName(r.getProductId()), supplierName(r.getSupplierId()), r.getUnitCost())) + "}");
-            shown++;
         }
-        for (int i = store.getSaleCount() - 1; i >= 0 && i >= store.getSaleCount() - 5; i--) {
+        int[] sales = newestByDate(saleDates());
+        for (int k = 0; k < sales.length; k++) {
+            int i = sales[k];
             SaleRecord r = store.getSales()[i];
-            json = json + (shown > 0 ? "," : "") + saleJson(i).replace("}",
-                    ",\"text\":" + quote(String.format("Sale %s: %d x %s at RM%.2f", r.getDate(), r.getQuantity(),
+            json = json + (purchases.length + k > 0 ? "," : "") + saleJson(i).replace("}",
+                    ",\"text\":" + quote(String.format("%s: %d x %s at RM%.2f", r.getDate(), r.getQuantity(),
                             productName(r.getProductId()), r.getUnitPrice())) + "}");
-            shown++;
         }
         return json + "]";
+    }
+
+    private String[] purchaseDates() {
+        String[] dates = new String[store.getPurchaseCount()];
+        for (int i = 0; i < dates.length; i++) {
+            dates[i] = store.getPurchases()[i].getDate();
+        }
+        return dates;
+    }
+
+    private String[] saleDates() {
+        String[] dates = new String[store.getSaleCount()];
+        for (int i = 0; i < dates.length; i++) {
+            dates[i] = store.getSales()[i].getDate();
+        }
+        return dates;
+    }
+
+    /**
+     * Positions of the 5 newest records by date (yyyy-mm-dd sorts as text), newest first; on the same date the
+     * one entered later comes first. Records are not stored in date order, so the file position is not enough.
+     * The positions are kept because Cancel sends them back.
+     */
+    static int[] newestByDate(String[] dates) {
+        int[] order = new int[dates.length];
+        for (int i = 0; i < order.length; i++) {
+            order[i] = order.length - 1 - i;   // entered last first, so equal dates keep that order
+        }
+        for (int i = 1; i < order.length; i++) {   // insertion sort, newest date first (stable)
+            int pos = order[i];
+            int j = i - 1;
+            while (j >= 0 && dates[order[j]].compareTo(dates[pos]) < 0) {
+                order[j + 1] = order[j];
+                j--;
+            }
+            order[j + 1] = pos;
+        }
+        int[] top = new int[Math.min(5, order.length)];
+        for (int i = 0; i < top.length; i++) {
+            top[i] = order[i];
+        }
+        return top;
     }
 
     private String supplierName(String supplierId) {
@@ -387,6 +430,7 @@ public class WebServer implements HttpHandler {
                     + ",\"threshold\":" + quote("" + store.getAlertThresholdPercent()) + "}";
             json = json + ",\"alerts\":" + alertsJson();
             json = json + ",\"belowOrder\":" + belowOrderJson();
+            json = json + ",\"nextProductId\":" + quote(store.nextProductId()) + ",\"nextSupplierId\":" + quote(store.nextSupplierId());
         }
         return json + "}";
     }
@@ -518,8 +562,11 @@ public class WebServer implements HttpHandler {
         double cost = analyzer.getLatestCost(p.getId());
         double target = readDouble("target", "Target margin");
         double price = analyzer.suggestPrice(cost, target);
-        return ok(String.format("Cost RM%.2f, now RM%.2f (margin %.1f%%). For %.1f%% margin, sell at RM%.2f (RM%+.2f).",
+        String reply = ok(String.format("Cost RM%.2f, now RM%.2f (margin %.1f%%). For %.1f%% margin, sell at RM%.2f (RM%+.2f).",
                 cost, p.getSellingPrice(), analyzer.getMarginPercent(p), target, price, price - p.getSellingPrice()), false);
+        // the exact price, so the page's "Apply this price" button can send it to the normal price change
+        return reply.substring(0, reply.length() - 1) + ",\"apply\":{\"product\":" + quote(p.getId())
+                + ",\"price\":" + quote(String.format("%.2f", price)) + "}}";
     }
 
     /**

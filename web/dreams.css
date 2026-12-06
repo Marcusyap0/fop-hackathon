@@ -139,3 +139,10 @@ body { background: var(--bg); }
 .em-task-main .dr-link { align-self: flex-start; margin-top: 4px; font-size: 13px; }
 .em-task .badge { flex: none; background: #fff; }
 .mini-empty { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+
+/* focus: a soft teal ring instead of the black one */
+input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(31, 122, 106, .16); }
+
+/* one-card form pages: the card lines up with the page title instead of floating in the middle */
+@media (min-width: 1024px) { .page > form.card { margin-left: max(0px, calc((100% - 1200px) / 2)); } }
+.apply-price { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; }
