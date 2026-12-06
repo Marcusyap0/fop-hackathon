@@ -35,8 +35,8 @@ Archivo (variable), one family. Tabular figures for every number.
 3. Price hikes (left, wider): product pills, then the chosen hike: extra paid, supplier, date,
    units, margin, a bar chart of the deliveries with the earlier average as a tagged dashed line,
    then Draft supplier message, Adjust price and the message language.
-4. Needs action (right): low stock in amber blocks (Record purchase) and products below target in rose
-   blocks, the furthest below first, each with the price that gets it back to target (Change price).
+4. Needs action (right): low stock rows with the count in amber text (Record purchase) and products below target
+   with the margin in a red badge, the furthest below first, each with the price that gets it back to target (Change price).
 
 Every figure comes from Java, including the gap to target, the fix price and the sort order.
 
@@ -46,6 +46,10 @@ Record, Home, Stock, then Daily work, Reports, Settings. Reset demo data sits un
 
 ## Do not
 
+- Pills under figures that only describe them (use plain muted text; a badge means a status).
+- Pastel filled blocks or icon tiles for list rows (Needs action is plain rows split by hairlines;
+  the only colour is the figure that needs fixing).
+- One radius on everything: cards 12px, buttons, chips and product pills 8px, chart bars 4px.
 - Letter-avatar tiles next to names. There are no product photos; show the name only.
 - Solid colour figure tiles, gradients, glows, emoji icons.
 - A second Record button on the home page (the sidebar and tab bar already have one).

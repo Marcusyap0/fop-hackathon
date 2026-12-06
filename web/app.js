@@ -372,8 +372,8 @@ function homeDreams() {
   if (!data.alerts.some((a) => a.id === selectedAlert)) selectedAlert = data.alerts.length ? data.alerts[0].id : "";
   const chosen = data.alerts.find((a) => a.id === selectedAlert);
   const target = esc(pct(data.settings.target)) + "%";
-  const stat = (label, value, badge, cls, go) => `<button class="gl-item" type="button" data-go="${go}">
-      <small>${esc(label)}</small><span class="gl-row"><b class="kpi-value">${esc(value)}</b><span class="badge ${cls}">${esc(badge)}</span></span>
+  const stat = (label, value, note, go) => `<button class="gl-item" type="button" data-go="${go}">
+      <small>${esc(label)}</small><span class="gl-row"><b class="kpi-value">${esc(value)}</b><small class="gl-note">${esc(note)}</small></span>
       <span class="gl-go">${icon("right")}</span></button>`;
   const todo = low.length + below.length;
   return `<header class="em-head"><h1 class="page-title">Overview</h1>
@@ -385,10 +385,10 @@ function homeDreams() {
         <p class="em-settings"><span>Target margin <b>${target}</b> · Hike alert above <b>${esc(pct(data.settings.threshold))}%</b></span>
           <button class="em-chip" type="button" data-go="item-7">${icon("sliders")} Edit</button></p></header>
       <div class="gl-grid">
-        ${stat("Extra paid", d.extraCost, "latest deliveries", "", "item-8")}
-        ${stat("Price hikes", d.alerts, "cost up >" + pct(data.settings.threshold) + "%", "", "item-8")}
-        ${stat("Below target margin", d.belowTarget, "under " + target, "", "stock")}
-        ${stat("Low stock", d.lowStock, d.lowLevel + " units or fewer", "amber", "stock")}
+        ${stat("Extra paid", d.extraCost, "latest deliveries", "item-8")}
+        ${stat("Price hikes", d.alerts, "cost up >" + pct(data.settings.threshold) + "%", "item-8")}
+        ${stat("Below target margin", d.belowTarget, "under " + target, "stock")}
+        ${stat("Low stock", d.lowStock, d.lowLevel + " units or fewer", "stock")}
       </div>
     </section>
 
@@ -406,12 +406,12 @@ function homeDreams() {
         <header class="em-card-head"><div><h2>Needs action</h2><p>${todo ? todo + (todo === 1 ? " thing" : " things") + " to sort out" : "All clear"}</p></div>
           <button class="em-chip" type="button" data-go="stock">Stock</button></header>
         <p class="em-group">Low stock</p>
-        ${low.length ? low.map((p) => `<div class="em-task amber"><span class="em-task-icon">${icon("box")}</span>
+        ${low.length ? low.map((p) => `<div class="em-task amber">
             <span class="em-task-main"><b>${esc(p.name)}</b><small>Only ${p.stock} left · ${esc(p.id)}</small>
             <button class="dr-link" type="button" data-rec="purchase" data-product="${esc(p.id)}">Record purchase</button></span></div>`).join("")
           : `<p class="mini-empty">Nothing is running low</p>`}
         <p class="em-group">Below target margin</p>
-        ${below.length ? below.map((p) => `<div class="em-task rose"><span class="em-task-icon">${icon("tag")}</span>
+        ${below.length ? below.map((p) => `<div class="em-task rose">
             <span class="em-task-main"><b>${esc(p.name)}</b><small>${esc(p.gap)} pts below target · sell at ${esc(p.fix)} for ${target}</small>
             ${priceBtn(p.id, "Change price")}</span><span class="badge">${esc(p.margin)}</span></div>`).join("")
           : `<p class="mini-empty">Every product is on target</p>`}
@@ -427,7 +427,7 @@ function hikePanel(a) {
         <p>${esc(a.supplier)} · ${esc(a.date)} · ${a.qty} units · margin now ${esc(a.margin)}</p></div>
         <p class="hp-rise"><span class="badge">${icon("up")}${esc(a.rise)}</span> vs earlier average</p></div>
       ${costChart(a)}
-      ${a.cheapest === "-" ? "" : `<p class="cheap"><span class="badge info">Cheapest latest price ${esc(a.cheapest)}</span></p>`}
+      ${a.cheapest === "-" ? "" : `<p class="cheap">Cheapest latest price: <b>${esc(a.cheapest)}</b></p>`}
       <div class="hp-actions"><button class="primary ai-go" type="button">${aiButtonText(!!aiReplies[replyKey(a.id)])}</button>
         <button class="ghost" type="button" data-price="${esc(a.id)}">${icon("tag")} Adjust price</button>${languageSeg()}</div>
       <div class="ai-out ${aiReplies[replyKey(a.id)] ? "" : "hidden"}">${aiReplies[replyKey(a.id)] ? replyHtml(aiReplies[replyKey(a.id)]) : ""}</div>
@@ -482,7 +482,7 @@ function costChart(a) {
   const last = v.length - 1;
   const bars = v.map((c, i) => {
     const x = left + i * slot + (slot - bw) / 2, yy = y(c), now = i === last;
-    return `<g class="bar ${now ? "now" : ""}" style="animation-delay:${i * 0.06}s"><rect x="${x.toFixed(1)}" y="${yy.toFixed(1)}" width="${bw.toFixed(1)}" height="${(h - bottom - yy).toFixed(1)}" rx="10"/>
+    return `<g class="bar ${now ? "now" : ""}" style="animation-delay:${i * 0.06}s"><rect x="${x.toFixed(1)}" y="${yy.toFixed(1)}" width="${bw.toFixed(1)}" height="${(h - bottom - yy).toFixed(1)}" rx="4"/>
       <text class="bar-val" x="${(x + bw / 2).toFixed(1)}" y="${(yy - 7).toFixed(1)}" text-anchor="middle">${c.toFixed(2)}</text>
       <text class="bar-x" x="${(x + bw / 2).toFixed(1)}" y="${h - 7}" text-anchor="middle">${now ? "Latest" : "#" + (i + 1)}</text></g>`;
   }).join("");
@@ -520,7 +520,7 @@ function alertCard(a) {
         <div><h3>${esc(a.product)}</h3><p>Latest delivery from ${esc(a.supplier)}</p></div>
         <span class="rise badge">${esc(a.rise)}</span>
       </header>
-      ${a.cheapest === "-" ? "" : `<p class="cheap"><span class="badge info">Cheapest latest price ${esc(a.cheapest)}</span></p>`}
+      ${a.cheapest === "-" ? "" : `<p class="cheap">Cheapest latest price: <b>${esc(a.cheapest)}</b></p>`}
       ${costChart(a)}
       <dl class="facts">
         <div><dt>Cost, earlier average to latest</dt><dd class="num">${esc(a.before)} &rarr; ${esc(a.latest)}</dd></div>
