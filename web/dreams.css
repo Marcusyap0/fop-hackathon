@@ -104,9 +104,17 @@ body { background: var(--bg); }
 .hp-top small { font-size: 13px; color: var(--text-2); }
 .hp-big { display: block; margin: 2px 0; font-size: 36px; font-weight: 650; letter-spacing: -.02em; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; }
 .hp-top p { margin: 0; font-size: 13px; color: var(--muted); }
-.hp-rise { display: flex; align-items: center; gap: 8px; }
+.hp-rise { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .hp-rise .badge { font-size: 13px; padding: 3px 9px; }
 .hike-panel .cheap { margin: 4px 0 0; }
+/* home card stays short: the chart's own Avg tag and "Latest" label replace the legend; the button names the language */
+.hp-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.hike-panel .chart-legend { display: none; }
+.hike-panel .seg { grid-auto-columns: auto; }
+.hike-panel .seg button { padding: 0 9px; }
+.hike-panel .hp-actions .ghost svg.i { display: none; }
+@media (max-width: 1023px) { .hike-panel .seg { flex: 1; grid-auto-columns: 1fr; } }
+.hike-panel .lang-pick > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .cheap { font-size: 13px; color: var(--text-2); }
 .cheap b { color: var(--ink); font-weight: 600; }
 .hp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }

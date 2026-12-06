@@ -394,7 +394,7 @@ function homeDreams() {
 
     <div class="em-cols">
       <section class="card em-card hikes">
-        <header class="em-card-head"><div><h2>Price hikes</h2><p>Pick a product to see its deliveries</p></div>
+        <header class="em-card-head"><div><h2>Price hikes</h2></div>
           <button class="em-chip" type="button" data-go="item-8">View all</button></header>
         ${chosen ? `<div class="em-pills" role="group" aria-label="Products with a price hike">${data.alerts.map((a) =>
           `<button type="button" class="em-pill ${a.id === selectedAlert ? "on" : ""}" aria-pressed="${a.id === selectedAlert}" data-pick="${esc(a.id)}">${esc(a.product)}</button>`).join("")}</div>
@@ -423,9 +423,8 @@ function homeDreams() {
 function hikePanel(a) {
   return `<article class="alert-card hike-panel" data-id="${esc(a.id)}">
       <div class="hp-top"><div><small>Extra paid on the latest delivery of ${esc(a.product)}</small>
-        <b class="hp-big">${esc(a.extra)}</b>
-        <p>${esc(a.supplier)} · ${esc(a.date)} · ${a.qty} units · margin now ${esc(a.margin)}</p></div>
-        <p class="hp-rise"><span class="badge">${icon("up")}${esc(a.rise)}</span> vs earlier average</p></div>
+        <span class="hp-line"><b class="hp-big">${esc(a.extra)}</b><span class="hp-rise"><span class="badge">${icon("up")}${esc(a.rise)}</span> vs earlier average</span></span>
+        <p>${esc(a.supplier)} · ${esc(a.date)} · ${a.qty} units · margin now ${esc(a.margin)}</p></div></div>
       ${costChart(a)}
       ${a.cheapest === "-" ? "" : `<p class="cheap">Cheapest latest price: <b>${esc(a.cheapest)}</b></p>`}
       <div class="hp-actions"><button class="primary ai-go" type="button">${aiButtonText(!!aiReplies[replyKey(a.id)])}</button>

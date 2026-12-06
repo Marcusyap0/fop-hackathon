@@ -34,7 +34,8 @@ Archivo (variable), one family. Tabular figures for every number.
    (target margin, hike alert) sit in the card header with an Edit button.
 3. Price hikes (left, wider): product pills, then the chosen hike: extra paid, supplier, date,
    units, margin, a bar chart of the deliveries with the earlier average as a tagged dashed line,
-   then Draft supplier message, Adjust price and the message language.
+   then Draft supplier message, Adjust price and the message language on one row. The rise badge sits next to the big
+   figure; no legend (the chart's Avg tag and "Latest" label say it) and no hint line under the title.
 4. Needs action (right): low stock rows with the count in amber text (Record purchase) and products below target
    with the margin in a red badge, the furthest below first, each with the price that gets it back to target (Change price).
 
