@@ -390,7 +390,7 @@ function homeDreams() {
         <button class="em-chip" type="button" data-go="item-7">${icon("sliders")} Edit</button></p></header>
 
     <nav class="figs" aria-label="Today at a glance">
-      ${stat("extra paid on the latest deliveries", d.extraCost, "item-8", "key")}
+      ${stat("extra paid", d.extraCost, "item-8", "key")}
       ${stat("price " + (d.alerts === 1 ? "hike" : "hikes") + " (cost up >" + pct(data.settings.threshold) + "%)", d.alerts, "item-8")}
       ${stat("below " + target + " margin", d.belowTarget, "stock")}
       ${stat("low stock (" + d.lowLevel + " or fewer)", d.lowStock, "stock")}
@@ -433,7 +433,7 @@ function hikePanel(a) {
   return `<article class="alert-card hike-panel" data-id="${esc(a.id)}">
       <div class="hp-top"><div><small>Extra paid on the latest delivery of ${esc(a.product)}</small>
         <span class="hp-line"><b class="hp-big">${esc(a.extra)}</b><span class="hp-rise"><span class="badge">${icon("up")}${esc(a.rise)}</span> vs earlier average</span></span>
-        <p>${lineDot(a.supplier)}${esc(a.supplier)} · ${esc(a.date)} · ${a.qty} units · margin now ${esc(a.margin)}</p></div></div>
+        <p><span class="sup">${lineDot(a.supplier)}${esc(a.supplier)}</span> · ${esc(a.date)} · ${a.qty} units · margin now ${esc(a.margin)}</p></div></div>
       ${costChart(a)}
       ${a.cheapest === "-" ? "" : `<p class="cheap">Cheapest latest price: <b>${esc(a.cheapest)}</b></p>`}
       <div class="hp-actions"><button class="primary ai-go" type="button">${aiButtonText(!!aiReplies[replyKey(a.id)])}</button>
@@ -528,7 +528,7 @@ function alertCard(a) {
   return `
     <article class="alert-card" data-id="${esc(a.id)}">
       <header>
-        <div><h3>${esc(a.product)}</h3><p>${lineDot(a.supplier)}Latest delivery from ${esc(a.supplier)}</p></div>
+        <div><h3>${esc(a.product)}</h3><p><span class="sup">${lineDot(a.supplier)}Latest delivery from ${esc(a.supplier)}</span></p></div>
         <span class="rise badge">${esc(a.rise)}</span>
       </header>
       ${a.cheapest === "-" ? "" : `<p class="cheap">Cheapest latest price: <b>${esc(a.cheapest)}</b></p>`}
