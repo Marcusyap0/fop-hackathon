@@ -167,7 +167,7 @@ function countUp(el, delay) {
 // Plays once per visit: the key figures and the rise in each table row.
 let homeCounted = false;
 function countFigures(root) {
-  root.querySelectorAll(".kpi-value, .trow .num").forEach((el, i) => countUp(el, i * 60));
+  root.querySelectorAll(".kpi-value, .trow .num, .hk-fig .num").forEach((el, i) => countUp(el, i * 60));
 }
 
 // ---------- login ----------
@@ -380,49 +380,52 @@ function homeDreams() {
   if (!data.alerts.some((a) => a.id === selectedAlert)) selectedAlert = data.alerts.length ? data.alerts[0].id : "";
   const chosen = data.alerts.find((a) => a.id === selectedAlert);
   const target = esc(pct(data.settings.target)) + "%";
-  const stat = (label, value, note, go) => `<button class="gl-item" type="button" data-go="${go}">
-      <small>${esc(label)}</small><span class="gl-row"><b class="kpi-value">${esc(value)}</b><small class="gl-note">${esc(note)}</small></span>
-      <span class="gl-go">${icon("right")}</span></button>`;
+  // the four figures as one line of stops above the work: each opens the page behind it
+  const stat = (label, value, go, cls) => `<button class="fig ${cls || ""}" type="button" data-go="${go}">
+      <b class="kpi-value">${esc(value)}</b><span>${esc(label)}</span></button>`;
   const todo = low.length + below.length;
   return `<header class="em-head"><div><h1 class="page-title">Overview</h1>
       <p class="page-sub"><b>Welcome, ${esc(data.user.name)}.</b> You have ${d.alerts} price ${d.alerts === 1 ? "hike" : "hikes"} to check today. ${d.products} products · ${d.totalStock} units in stock</p></div>
       <p class="em-settings"><span>Target margin <b>${target}</b> · Hike alert above <b>${esc(pct(data.settings.threshold))}%</b></span>
         <button class="em-chip" type="button" data-go="item-7">${icon("sliders")} Edit</button></p></header>
 
-    <section class="glance" aria-label="Today at a glance">
-      <div class="gl-grid">
-        ${stat("Extra paid", d.extraCost, "latest deliveries", "item-8")}
-        ${stat("Price hikes", d.alerts, "cost up >" + pct(data.settings.threshold) + "%", "item-8")}
-        ${stat("Below target margin", d.belowTarget, "under " + target, "stock")}
-        ${stat("Low stock", d.lowStock, d.lowLevel + " units or fewer", "stock")}
-      </div>
+    <nav class="figs" aria-label="Today at a glance">
+      ${stat("extra paid on the latest deliveries", d.extraCost, "item-8", "key")}
+      ${stat("price " + (d.alerts === 1 ? "hike" : "hikes") + " (cost up >" + pct(data.settings.threshold) + "%)", d.alerts, "item-8")}
+      ${stat("below " + target + " margin", d.belowTarget, "stock")}
+      ${stat("low stock (" + d.lowLevel + " or fewer)", d.lowStock, "stock")}
+    </nav>
+
+    <section class="hk" aria-labelledby="hkTitle">
+      <header class="em-card-head"><div><h2 id="hkTitle">Price hikes</h2><p>Each stop is a product whose latest delivery cost jumped. Pick one to see the route and act on it</p></div>
+        <button class="em-chip" type="button" data-go="item-8">View all</button></header>
+      ${chosen ? `<div class="hk-main">
+        <div class="hk-list" role="group" aria-label="Products with a price hike">${data.alerts.map((a) => {
+          const on = a.id === selectedAlert;
+          return `<button type="button" class="hk-stop ${on ? "on" : ""}" aria-pressed="${on}" data-pick="${esc(a.id)}">
+            <span class="hk-name"><b>${esc(a.product)}</b><small>${lineDot(a.supplier)}${esc(a.supplier)}</small></span>
+            <span class="hk-fig"><span class="badge">${esc(a.rise)}</span><span class="num">${esc(a.extra)}</span></span></button>`;
+        }).join("")}</div>
+        ${hikePanel(chosen)}</div>`
+        : `<p class="mini-empty">No price hikes right now. Every latest delivery is within ${esc(pct(data.settings.threshold))}% of the ones before it.</p>`}
     </section>
 
-    <div class="em-cols">
-      <section class="card em-card hikes">
-        <header class="em-card-head"><div><h2>Price hikes</h2></div>
-          <button class="em-chip" type="button" data-go="item-8">View all</button></header>
-        ${chosen ? `<div class="em-pills" role="group" aria-label="Products with a price hike">${data.alerts.map((a) =>
-          `<button type="button" class="em-pill ${a.id === selectedAlert ? "on" : ""}" aria-pressed="${a.id === selectedAlert}" data-pick="${esc(a.id)}">${esc(a.product)}</button>`).join("")}</div>
-          ${hikePanel(chosen)}`
-          : `<p class="mini-empty">No price hikes right now. Every latest delivery is within ${esc(pct(data.settings.threshold))}% of the ones before it.</p>`}
-      </section>
-
-      <section class="card em-card todo">
-        <header class="em-card-head"><div><h2>Needs action</h2><p>${todo ? todo + (todo === 1 ? " thing" : " things") + " to sort out" : "All clear"}</p></div>
-          <button class="em-chip" type="button" data-go="stock">Stock</button></header>
-        <p class="em-group">Low stock</p>
+    <section class="todo" aria-labelledby="todoTitle">
+      <header class="em-card-head"><div><h2 id="todoTitle">Needs action</h2><p>${todo ? todo + (todo === 1 ? " thing" : " things") + " to sort out" : "All clear"}</p></div>
+        <button class="em-chip" type="button" data-go="stock">Stock</button></header>
+      <div class="todo-cols">
+        <div><p class="em-group">Low stock</p>
         ${low.length ? low.map((p) => `<div class="em-task amber">
             <span class="em-task-main"><b>${esc(p.name)}</b><small>Only ${p.stock} left · ${esc(p.id)}</small>
             <button class="dr-link" type="button" data-rec="purchase" data-product="${esc(p.id)}">Record purchase</button></span></div>`).join("")
-          : `<p class="mini-empty">Nothing is running low</p>`}
-        <p class="em-group">Below target margin</p>
+          : `<p class="mini-empty">Nothing is running low</p>`}</div>
+        <div><p class="em-group">Below target margin</p>
         ${below.length ? below.map((p) => `<div class="em-task rose">
             <span class="em-task-main"><b>${esc(p.name)}</b><small>${esc(p.gap)} pts below target · sell at ${esc(p.fix)} for ${target}</small>
             ${priceBtn(p.id, "Change price")}</span><span class="badge ink">${esc(p.margin)}</span></div>`).join("")
-          : `<p class="mini-empty">Every product is on target</p>`}
-      </section>
-    </div>`;
+          : `<p class="mini-empty">Every product is on target</p>`}</div>
+      </div>
+    </section>`;
 }
 
 // The chosen hike on the home page: the extra ringgit, the deliveries as bars, then what to do about it.
@@ -478,7 +481,7 @@ function costChart(a) {
   if (v.length < 2) return "";
   const avg = parseFloat(a.before.replace("RM", ""));
   // Drawn at about the width it is shown at, so the labels keep their real size.
-  const w = Math.max(300, Math.min(760, ($("page").clientWidth || 360) - (isWide() ? 560 : 32))), h = 190, left = 122, right = 28, top = 30, bottom = 30;   // the left gutter holds the "Avg" tag
+  const w = Math.max(300, Math.min(760, ($("page").clientWidth || 360) - (isWide() ? 600 : 32))), h = 190, left = 122, right = 28, top = 30, bottom = 30;   // the left gutter holds the "Avg" tag
   const lo = Math.min(avg, ...v), hi = Math.max(avg, ...v), pad = (hi - lo) * 0.18 || 1;
   const y = (c) => top + (hi + pad * 0.3 - c) / (hi - lo + pad * 1.3) * (h - top - bottom);
   const x = (i) => left + i * (w - left - right) / (v.length - 1);

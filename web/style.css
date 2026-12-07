@@ -418,19 +418,51 @@ form .sheet-info { margin: 0 0 18px; }
 .staff .gl-item:first-child b { color: var(--text); }
 .staff .actions { margin: 20px 0 0; }
 
-.em-cols { display: grid; gap: 8px; margin-top: 32px; }
-@media (min-width: 1024px) { .em-cols { grid-template-columns: minmax(0, 8fr) minmax(300px, 4fr); gap: 48px; align-items: start; } }
-.em-card { padding: 16px 0 8px; border-top: 1px solid var(--text); }
+/* the figure line: four stops, the extra ringgit first */
+.figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--text); border-bottom: 1px solid var(--line); }
+.fig { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 12px 12px 14px 0; border: 0; background: none; text-align: left; color: var(--text); transition: background-color .15s var(--ease), transform .1s ease-out; }
+.fig:nth-child(even) { padding-left: 12px; border-left: 1px solid var(--line); }
+.fig:nth-child(n + 3) { border-top: 1px solid var(--line); }
+.fig b { font-size: 24px; line-height: 1.15; font-weight: 800; letter-spacing: -.02em; }
+.fig span { font-size: 13px; color: var(--text-2); }
+.fig:hover { background: var(--raised); }
+.fig:active { transform: scale(.98); }
+@media (min-width: 1024px) {
+  .figs { grid-template-columns: 1.4fr 1fr 1fr 1fr; }
+  .fig, .fig:nth-child(n) { padding: 14px 20px 16px; border-top: 0; border-left: 1px solid var(--line); flex-direction: row; align-items: baseline; gap: 10px; }
+  .fig:first-child { padding-left: 0; border-left: 0; }
+  .fig b { font-size: 28px; }
+  .fig.key b { font-size: 32px; }
+}
+
+/* price hikes: the stops on the left, the chosen one's route and actions on the right */
+.hk { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--text); }
+.hk-main { display: grid; gap: 20px; }
+@media (min-width: 1024px) { .hk-main { grid-template-columns: minmax(260px, 4fr) minmax(0, 8fr); gap: 40px; align-items: start; } }
+.hk-list { position: relative; display: flex; flex-direction: column; gap: 4px; }
+.hk-list::before { content: ""; position: absolute; left: 18px; top: 30px; bottom: 30px; width: 4px; border-radius: 2px; background: var(--line-strong); }   /* the line the stops sit on */
+.hk-stop { position: relative; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 12px 10px 44px; border: 0; border-radius: 8px; background: none; text-align: left; color: var(--text); transition: background-color .2s var(--ease), transform .1s ease-out; }
+.hk-stop::before { content: ""; position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%; background: #fff; border: 3.5px solid var(--red); box-sizing: border-box; transition: background-color .2s var(--ease), transform .25s var(--ease); }
+.hk-stop:hover { background: var(--raised); }
+.hk-stop:active { transform: scale(.98); }
+.hk-stop.on { background: #fff8e0; box-shadow: inset 0 0 0 2px var(--yellow); }
+.hk-stop.on::before { background: var(--red); transform: scale(1.2); }
+.hk-name { flex: 1; min-width: 0; }
+.hk-name b { display: block; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hk-name small { display: block; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hk-fig { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.hk-fig .num { font-size: 15px; font-weight: 800; }
+.hike-panel { min-width: 0; }
+@media (min-width: 1024px) { .hike-panel { padding-left: 40px; border-left: 1px solid var(--line); } }
+
+/* needs action: two lists side by side under the hikes */
+.todo { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--text); }
+.todo-cols { display: grid; gap: 8px; }
+@media (min-width: 1024px) { .todo-cols { grid-template-columns: 1fr 1fr; gap: 48px; } }
 .em-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
 .em-card-head h2 { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
 .em-card-head p { margin: 2px 0 0; font-size: 13.5px; color: var(--muted); }
 
-/* price hikes: product tabs (yellow = the one you are looking at), then the chosen hike */
-.em-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
-.em-pill { min-height: 36px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 18px; background: #fff; color: var(--text-2); font-size: 13.5px; font-weight: 700; transition: background-color .2s var(--ease), border-color .2s var(--ease); }
-.em-pill:hover { background: var(--raised); }
-.em-pill.on { background: var(--yellow); border-color: var(--yellow); color: var(--on-yellow); font-weight: 800; }
-@media (max-width: 1023px) { .em-pill { min-height: 44px; } }
 .hp-top small { font-size: 14px; color: var(--text-2); }
 .hp-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .hp-big { display: block; margin: 2px 0; font-size: 44px; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; color: var(--red); }
@@ -474,8 +506,8 @@ form .sheet-info { margin: 0 0 18px; }
 
 /* ---------- feel (apple-design pass) ---------- */
 /* press feedback lands on pointer-down, not on release */
-.tab, .em-pill, .gl-item, button.trow, button.row, .seg button, .em-chip, .icon-btn, .dr-link { transition: transform .1s ease-out, background-color .15s var(--ease), color .15s var(--ease); }
-.tab:active svg.i, .em-pill:active, .gl-item:active, .seg button:active, .em-chip:active, .icon-btn:active { transform: scale(.95); }
+.tab, .gl-item, button.trow, button.row, .seg button, .em-chip, .icon-btn, .dr-link { transition: transform .1s ease-out, background-color .15s var(--ease), color .15s var(--ease); }
+.tab:active svg.i, .gl-item:active, .seg button:active, .em-chip:active, .icon-btn:active { transform: scale(.95); }
 button.trow:active, button.row:active { background: #e9edf4; }
 
 /* small labels open up a little, large figures close up: tracking follows size */
@@ -499,3 +531,30 @@ button.trow:active, button.row:active { background: #e9edf4; }
   .sheet-backdrop, .sheet-panel { animation: fade .15s linear both !important; }
   .sheet.closing .sheet-backdrop, .sheet.closing .sheet-panel { animation: fade .15s linear reverse both !important; }
 }
+
+/* login: the demo shop's route, the same picture the app draws */
+.login-route { display: block; width: 100%; height: auto; margin-bottom: 40px; overflow: visible; font-family: var(--font); }
+.login-route .lr-avg { stroke: rgba(255, 255, 255, .35); stroke-width: 1.5; }
+.login-route .lr-line { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: draw 1s var(--ease) both; }
+.login-route .lr-line.hike { stroke: #ff5a4e; animation-delay: .5s; }
+.login-route .lr-stop { fill: var(--navy); stroke: #fff; stroke-width: 3.5; animation: fade .3s var(--ease) .2s both; }
+.login-route .lr-stop.now { stroke: #ff5a4e; stroke-width: 4.5; transform-box: fill-box; transform-origin: center; animation: land .45s cubic-bezier(.3, 1.4, .5, 1) 1.05s both; }
+.login-route text { font-size: 14px; font-weight: 700; fill: var(--on-navy-2); font-variant-numeric: tabular-nums; }
+.login-route text.now { font-size: 17px; font-weight: 800; fill: #ff8a80; }
+.login-route text.x { font-size: 13px; font-weight: 600; }
+
+/* history: who did what, as a timeline of stops */
+#hist { border-top: 0; border-bottom: 0; }
+#hist li.row { position: relative; padding-left: 40px; border-top: 0; }
+#hist li::before { content: ""; position: absolute; left: 17px; top: 0; bottom: 0; width: 3px; background: var(--line-strong); }
+#hist li:first-child::before { top: 24px; }
+#hist li:last-child::before { bottom: calc(100% - 24px); }
+#hist li::after { content: ""; position: absolute; left: 12px; top: 17px; width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 3px solid var(--navy); box-sizing: border-box; }
+#hist li:first-child::after { background: var(--navy); }
+
+/* switching hikes (apple-design: motion follows where it came from): the chosen stop pops,
+   and its panel slides in from the list's side; under reduced motion everything above is switched off */
+.hk-stop.on::before { animation: land .35s cubic-bezier(.3, 1.4, .5, 1) both; }
+.hk-main .hike-panel { animation: panelIn .32s var(--ease) both; }
+@keyframes panelIn { from { opacity: 0; transform: translateX(-10px); } }
+@media (max-width: 1023px) { @keyframes panelIn { from { opacity: 0; transform: translateY(-8px); } } }
