@@ -420,7 +420,7 @@ function homeDreams() {
             <button class="dr-link" type="button" data-rec="purchase" data-product="${esc(p.id)}">Record purchase</button></span></div>`).join("")
           : `<p class="mini-empty">Nothing is running low</p>`}</div>
         <div><p class="em-group">Below target margin</p>
-        ${below.length ? below.map((p) => `<div class="em-task rose">
+        ${below.length ? below.map((p) => `<div class="em-task">
             <span class="em-task-main"><b>${esc(p.name)}</b><small>${esc(p.gap)} pts below target · sell at ${esc(p.fix)} for ${target}</small>
             ${priceBtn(p.id, "Change price")}</span><span class="badge ink">${esc(p.margin)}</span></div>`).join("")
           : `<p class="mini-empty">Every product is on target</p>`}</div>
@@ -428,7 +428,7 @@ function homeDreams() {
     </section>`;
 }
 
-// The chosen hike on the home page: the extra ringgit, the deliveries as bars, then what to do about it.
+// The chosen hike on the home page: the extra ringgit, the deliveries as a route, then what to do about it.
 function hikePanel(a) {
   return `<article class="alert-card hike-panel" data-id="${esc(a.id)}">
       <div class="hp-top"><div><small>Extra paid on the latest delivery of ${esc(a.product)}</small>

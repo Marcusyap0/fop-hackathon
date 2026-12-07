@@ -121,6 +121,11 @@ components:
     textColor: "{colors.amber}"
     rounded: "{rounded.badge}"
     padding: "2px 8px"
+  badge-below-target:
+    backgroundColor: "{colors.bg}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.badge}"
+    padding: "2px 8px"
 ---
 
 # Design System: PriceHikeAlert
@@ -138,8 +143,8 @@ This is the web look only. The Swing desktop app (`gui/Theme.java`) keeps its ow
 **Key Characteristics:**
 - Navy rail on the left (computer) or navy top bar plus bottom tab bar (phone).
 - White work area split by hairlines. No cards with shadows.
-- Yellow means "selected". Red means "price went up". Amber means "low stock". Green means "on target".
-- The cost chart is a route line: navy stations, the last segment red.
+- Yellow means "selected". Red means "price went up". Amber means "low stock". Green means "on target". Below target margin is an ink outline, not a colour.
+- The cost chart is a route line: navy stations, the last segment red. Hikes sit as stops on a route spine. History is a timeline of stops.
 - Big figures, tight tracking, right-aligned numbers.
 
 ## Colors
@@ -158,9 +163,11 @@ A navy and white base, one yellow for selection, and three status colours that e
 - **On Navy** (`on-navy`, `on-navy-2`): text on the rail and the login preview.
 
 ### Status
-- **Signal Red** (`red` on `red-bg`): a price went up, the extra paid, a margin below target. Also the armed reset.
-- **Low-Stock Amber** (`amber` on `amber-bg`): low stock only.
+- **Signal Red** (`red` on `red-bg`): a price went up, and the extra paid it caused. The rise badge, the hike stop ring, the red chart segment, the hike count. Destructive actions (danger button, armed reset) also use it.
+- **Low-Stock Amber** (`amber` on `amber-bg`): low stock only. Low-stock rows, the Stock count, the low badge.
+- **Below target** has no colour of its own. It is an ink outline badge: white, ink text, a 1.5px ink ring.
 - **On-Target Green** (`green` on `green-bg`): on target, success results.
+- **On navy:** on the login half, red lifts to a brighter tint (#ff5a4e route line, #ff8a80 figure) and the preview's rise badge is solid red (#d42e22) with white text, so they read on dark. That is the only place.
 
 ### Supplier lines
 Six line colours in a fixed order: blue, green, orange, purple, teal, brown (`line-*`). `app.js` (`LINE_COLORS`) gives supplier 1 the first colour, and so on. They show up only as short rounded line bullets next to a supplier name.
@@ -168,17 +175,18 @@ Six line colours in a fixed order: blue, green, orange, purple, teal, brown (`li
 ### Named Rules
 **The Yellow Means Selected Rule.** Yellow marks the current selection and nothing else. Never use it for a status, a warning or decoration.
 
-**The One Red Rule.** Red always means "price went up" or "money lost". Low stock is amber, never red.
+**The One Red Rule.** Red means "price went up" and the money that cost. Low stock is amber. Below target margin is an ink outline. Neither is ever red.
 
 ## Typography
 
 **Display Font:** Overpass, self-hosted (`web/fonts/overpass-*.woff2`), with system-ui as fallback.
+**Middle dot:** not drawn from Overpass. One extra face, also named Overpass, covers only U+00B7 and draws it from the system sans (Helvetica Neue, then Helvetica, then Arial). Use the plain " · " in text; the face does the rest.
 **Body Font:** Overpass.
 
 **Character:** A highway-signage grotesk. Heavy weight (800) for figures and headings, plain weight for text.
 
 ### Hierarchy
-- **Display** (800, 40–56px, tight tracking): the extra paid figure and the hike figure. Always red when it is money lost.
+- **Display** (800, 32–56px, tight tracking): the extra paid figures. The chosen hike's extra paid is red (44px). The figure line's extra paid is ink (32px). The login preview's total is white on navy (56px).
 - **Headline** (800, 30px; login 34–44px): page titles.
 - **Title** (800, 17–20px): section and block headings.
 - **Body** (400, 15px, line height 1.5): text. Fields use 16px so phones do not zoom.
@@ -194,7 +202,8 @@ Six line colours in a fixed order: blue, green, orange, purple, teal, brown (`li
 - **Phone (under 700px):** navy top bar (56px), content in one column (max 760px), bottom tab bar (64px) with four tabs. Record is in the middle as the one filled icon.
 - **Tablet (700–1023px):** same as phone, wider page (max 960px).
 - **Computer (1024px and up):** navy rail on the left (248px). Record sits at the top of the rail as a white button. Content max 1200px wide.
-- **Owner home:** a figure strip first (extra paid first and largest, then three more), then two columns: Price hikes (wide, 8 parts) and Needs action (4 parts).
+- **Owner home (layout A):** title and settings, then the figure line (four figures, extra paid first and widest). Then Price hikes fills the first screen: the hike stop list on the left (4 parts, at least 260px) and the chosen hike's panel on the right (8 parts), split by a hairline with 40px gaps. Needs action follows below as two side-by-side lists (low stock, below target margin; 48px gap). On phones everything stacks in that order, and the figure line becomes a 2x2 grid.
+- **Login:** form on the white half. On a computer the navy half shows the demo shop's route drawn large, then a live feed of its deliveries.
 - **Spacing:** steps of 8, 12, 16, 24, 32, 40px. Sections start 32px below the last.
 - **Touch:** on phones and touch screens every control is at least 44px tall.
 
@@ -226,7 +235,7 @@ Small, square-ish corners. Buttons, fields and nav items 6px. Status badges 4px.
 ### Chips and pills
 - **Product pills:** round, white with a border. The chosen one is yellow.
 - **Segmented control:** grey track, the chosen option yellow (Malay / English / Manglish, Purchase / Sale).
-- **Badges:** 4px corners, bold 12.5px. Red = rise, amber = low, green = on target. A badge always means a status.
+- **Badges:** 4px corners, bold 12.5px. Red = rise, amber = low, green = on target, ink outline = below target margin. A badge always means a status.
 
 ### Cards / Containers
 - No floating cards. A block is white, opens with a dark 1px top rule, and its rows are split by light hairlines.
@@ -235,6 +244,7 @@ Small, square-ish corners. Buttons, fields and nav items 6px. Status badges 4px.
 - **Style:** white, strong hairline border, 6px corners, 44px tall, 16px text.
 - **Focus:** border turns navy with a soft navy ring.
 - **Search:** raised grey with a search icon, white when focused.
+- **Placeholder:** grey (#667085), 5.0:1 on white.
 
 ### Navigation
 - **Computer:** navy rail. Items are 40px rows with an icon and a count on the right. Hover navy two. The active item is yellow with navy text. Group titles (Daily work, Reports, Settings) are small grey labels. Reset demo data sits at the bottom in light red and needs a second tap (it turns solid red when armed).
@@ -243,8 +253,23 @@ Small, square-ish corners. Buttons, fields and nav items 6px. Status badges 4px.
 ### Route-line chart
 The cost of each delivery drawn as a transit line. Navy line, 5px wide, white station dots. The last segment and the latest station are red. The earlier average is a dashed grey line with a small tag. The line draws itself left to right once, then the latest station lands.
 
-### Figure strip
-Four figures in one row split by hairlines (computer). Extra paid comes first, widest and in red. Each figure is a button that opens its page.
+### Figure line
+Four figures in one row, split by hairlines, with a dark top rule (computer). The label sits beside the figure on its baseline. Extra paid comes first, in the widest column, at 32px; the others are 28px. All are ink: the red figure lives in the hike panel. On phones it is a 2x2 grid with the label under the figure (24px). Each figure is a button that opens its page. Hover raised grey, press scales to 0.98.
+
+### Hike stop list
+The products with a price hike, as stops on a route spine. A 4px strong-hairline rail runs down the left. Each stop is a 64px row with a red-ringed white dot on the rail, the product, its supplier line bullet, the rise badge and the extra paid. The chosen stop is yellow: a 2px yellow ring on a pale yellow wash (#fff8e0), with its dot filled red and popped in (1.2x). Rows have 8px corners and turn raised grey on hover.
+
+### Hike panel
+Beside the stop list. The extra paid in red (44px), the rise badge and "vs earlier average", the supplier and delivery facts, the route-line chart, then Draft supplier message (primary), Adjust price (ghost) and the language segmented control. When the chosen stop changes, the panel slides in from the list's side.
+
+### Needs action
+Two columns under the hikes: Low stock and Below target margin. Plain rows split by hairlines. A low-stock row's detail line is amber. A below-target row ends in an ink outline badge with the margin.
+
+### History timeline
+Who did what, as a timeline of stops. A 3px strong-hairline line runs down the left. Each entry has a 13px navy-ringed white dot; the newest is filled navy. No hairlines between rows.
+
+### Login route
+The demo shop's last four deliveries drawn on the navy half: white route line (6px), navy stops ringed in white, the last segment and stop in the brighter on-navy red, a faint dashed average. It draws itself once like the app's chart.
 
 ### Record sheet
 Slides up from the bottom on a phone (drag to close). A centred 460px dialog on a computer. Leaves the way it came in.
@@ -257,7 +282,7 @@ Navy, bottom right on a computer, above the tab bar on a phone. A coloured dot s
 ### Do:
 - **Do** take every figure from Java already formatted. JS only shows it.
 - **Do** keep yellow for the current selection only.
-- **Do** use red only for price rises and money lost, amber only for low stock.
+- **Do** use red only for price rises and the money they cost, amber only for low stock, and an ink outline badge for below target margin.
 - **Do** split blocks with hairlines and start each block with a dark top rule.
 - **Do** use the supplier's line colour (in `LINE_COLORS` order) as a short line bullet next to its name.
 - **Do** use tabular figures and right-align numbers.
