@@ -237,9 +237,13 @@ function drawTabs() {
     $("tabs").innerHTML = record + tab("home", "Home", "home", active === "home") + tab("stock", "Stock", "box", active === "stock")
       + NAV_GROUPS.map((g) => `<p class="nav-title">${g[0]}${data.user.owner ? "" : " (Owner only)"}</p>` + g[1].map(item).join("")).join("")
       // reset lives under Settings, away from everyday buttons; it still needs a second tap
-      + (data.user.owner ? `<button class="tab tab-reset" id="navReset" type="button">${icon("reset")}<span>Reset demo data</span></button>` : "");
+      + (data.user.owner ? `<button class="tab tab-reset" id="navReset" type="button">${icon("reset")}<span>Load demo data</span></button>`
+        + `<button class="tab tab-reset" id="navClear" type="button">${icon("reset")}<span>Clear all data</span></button>` : "");
     $("tabs").querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", () => openItem(Number(b.dataset.item))));
-    if (data.user.owner) $("navReset").addEventListener("click", (e) => confirmReset(e.currentTarget));
+    if (data.user.owner) {
+      $("navReset").addEventListener("click", (e) => confirmReset(e.currentTarget));
+      $("navClear").addEventListener("click", (e) => confirmClear(e.currentTarget));
+    }
   }
   $("tabs").querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
     if (b.dataset.tab === "record") openRecord("purchase");
@@ -263,12 +267,17 @@ function confirmThen(button, question, action) {
 }
 
 function confirmReset(button) {
-  confirmThen(button, "Tap again to erase all records", resetDemo);
+  confirmThen(button, "Tap again: your records become the demo shop", () => resetDemo("reset"));
 }
 
-async function resetDemo() {
+function confirmClear(button) {
+  confirmThen(button, "Tap again: delete every product and record", () => resetDemo("clear"));
+}
+
+// "reset" loads the demo shop, "clear" empties it; both keep the users and settings
+async function resetDemo(action) {
   try {
-    toast("ok", (await api("reset")).message);
+    toast("ok", (await api(action)).message);
     Object.keys(aiReplies).forEach((k) => delete aiReplies[k]);
     selectedAlert = "";
     await refresh();
@@ -684,11 +693,14 @@ function drawMore() {
     <p class="page-sub">${owner ? "Shop settings, reports and tools" : "These are for the owner. Staff can see them but not open them"}</p></header>
     <p class="group-title">Products and prices</p><ul class="list">${[4, 5, 6, 7].map(row).join("")}</ul>
     <p class="group-title">Insights</p><ul class="list">${[8, 9, 10, 11, 12].map(row).join("")}</ul>
-    ${owner ? `<p class="group-title">Demo</p><ul class="list"><li><button class="row" type="button" id="reset">
-      ${icon("reset")}<span class="row-main"><b>Reset demo data</b><span>Puts the shop back to how it started</span></span></button></li></ul>` : ""}`;
+    ${owner ? `<p class="group-title">Data</p><ul class="list"><li><button class="row" type="button" id="reset">
+      ${icon("reset")}<span class="row-main"><b>Load demo data</b><span>Fills the shop with the sample products and records</span></span></button></li>
+      <li><button class="row" type="button" id="clear">
+      ${icon("reset")}<span class="row-main"><b>Clear all data</b><span>Empties the shop so you can start with your own products. Users stay</span></span></button></li></ul>` : ""}`;
   document.querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", () => openItem(Number(b.dataset.item))));
   if (owner) {
     $("reset").addEventListener("click", (e) => confirmReset(e.currentTarget));
+    $("clear").addEventListener("click", (e) => confirmClear(e.currentTarget));
   }
 }
 
@@ -737,15 +749,44 @@ function formPage(heading, sub, fields, buttonText, action, after) {
   });
 }
 
+// Under "Add a product / supplier": the ones that exist now, each with a two-tap Delete.
+// (the 2nd parameter only lets it wrap the formPage call that draws the page first)
+function drawDeleteList(kind) {
+  const product = kind === "product";
+  const items = product ? data.products : data.suppliers;
+  let box = $("deleteList");
+  if (!box) {
+    box = document.createElement("section");
+    box.id = "deleteList";
+    $("page").appendChild(box);
+  }
+  box.innerHTML = `<p class="group-title">${product ? "Products" : "Suppliers"} in the shop (${items.length})</p>
+    <p class="page-sub">${product ? "Deleting a product also deletes its purchases and sales" : "Old purchases from a deleted supplier stay in the cost history"}</p>
+    <ul class="list">${items.map((x) => `<li class="row"><span class="row-main"><b>${esc(x.name)}</b><span>${esc(x.id)}</span></span>
+      <button class="ghost small" type="button" data-del="${esc(x.id)}">Delete</button></li>`).join("")}</ul>`;
+  box.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => confirmThen(b, "Tap again", async () => {
+    try {
+      toast("ok", (await api("delete-" + kind, product ? { product: b.dataset.del } : { supplier: b.dataset.del })).message);
+      data = await api("state");
+      if ($("nextId")) $("nextId").textContent = product ? data.nextProductId : data.nextSupplierId;
+      drawDeleteList(kind);
+    } catch (e) {
+      showError(e);
+    }
+  })));
+}
+
 const ITEM_PAGES = {
-  4: () => formPage("Add a product", "New products start with 0 stock. Record a purchase to add stock",
+  4: () => drawDeleteList("product", formPage("Add a product", "New products start with 0 stock. Record a purchase to add stock",
     `<p class="sheet-info">This product will get ID <b id="nextId">${esc(data.nextProductId)}</b>. IDs are made for you, so nobody can type one wrong</p>
      <label>Product name <input name="name" placeholder="e.g. Teh Tarik 3in1" autocomplete="off"></label>
-     <label>Selling price (RM) <input name="price" inputmode="decimal" placeholder="e.g. 15.90" autocomplete="off"></label>`, "Add product", "product"),
-  5: () => formPage("Add a supplier", "Suppliers appear in the purchase form and the price comparison",
+     <label>Selling price (RM) <input name="price" inputmode="decimal" placeholder="e.g. 15.90" autocomplete="off"></label>`, "Add product", "product",
+    () => drawDeleteList("product"))),
+  5: () => drawDeleteList("supplier", formPage("Add a supplier", "Suppliers appear in the purchase form and the price comparison",
     `<p class="sheet-info">This supplier will get ID <b id="nextId">${esc(data.nextSupplierId)}</b>. IDs are made for you</p>
      <label>Supplier name <input name="name" placeholder="e.g. Syarikat Maju Sdn Bhd" autocomplete="off"></label>
-     <label>Phone number <input name="contact" type="tel" inputmode="tel" placeholder="e.g. 012-3456789" autocomplete="off"></label>`, "Add supplier", "supplier"),
+     <label>Phone number <input name="contact" type="tel" inputmode="tel" placeholder="e.g. 012-3456789" autocomplete="off"></label>`, "Add supplier", "supplier",
+    () => drawDeleteList("supplier"))),
   6: () => {
     formPage("Change selling price", "Only the owner can change prices",
       `<label>Product <select name="product" id="priceProduct">${productOptions(pricePick)}</select></label>

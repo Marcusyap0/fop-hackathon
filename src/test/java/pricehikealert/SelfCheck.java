@@ -324,6 +324,59 @@ public class SelfCheck {
         }
         badConfig.delete();
 
+        // Delete product / supplier, clear all (fresh copy of the demo data, never saved)
+        Store d = new Store();
+        new FileManager("demo-data").loadAll(d);
+        User dOwner = d.findUser("owner");
+        User dStaff = d.findUser("staff");
+        int products = d.getProductCount();
+        int dPurchasesBefore = d.getPurchaseCount();
+        int p1Purchases = 0;
+        for (int i = 0; i < d.getPurchaseCount(); i++) {
+            if (d.getPurchases()[i].getProductId().equals("P001")) {
+                p1Purchases++;
+            }
+        }
+        try {
+            d.deleteProduct(dStaff, "P001");
+            check("Staff cannot delete a product", false);
+        } catch (PermissionDeniedException e) {
+            check("Staff cannot delete a product", d.findProduct("P001") != null);
+        }
+        d.deleteProduct(dOwner, "P001");
+        boolean anyP001 = false;
+        for (int i = 0; i < d.getPurchaseCount(); i++) {
+            anyP001 = anyP001 || d.getPurchases()[i].getProductId().equals("P001");
+        }
+        for (int i = 0; i < d.getSaleCount(); i++) {
+            anyP001 = anyP001 || d.getSales()[i].getProductId().equals("P001");
+        }
+        check("delete P001 removes it and all its records", d.findProduct("P001") == null && !anyP001
+                && d.getProductCount() == products - 1 && d.getPurchaseCount() == dPurchasesBefore - p1Purchases);
+        check("reports still work after deleting a product", new ProfitAnalyzer(d).getAllAlerts().length == 2);
+        try {
+            d.deleteProduct(dOwner, "P001");
+            check("deleting a missing product -> InvalidInputException", false);
+        } catch (InvalidInputException e) {
+            check("deleting a missing product -> InvalidInputException", true);
+        }
+        String biggestSupplier = d.getSuppliers()[d.getSupplierCount() - 1].getId();
+        String nextBefore = d.nextSupplierId();
+        d.deleteSupplier(dOwner, biggestSupplier);
+        check("deleted supplier's ID is not given out again", d.findSupplier(biggestSupplier) == null
+                && d.nextSupplierId().equals(nextBefore));
+        ProfitAnalyzer dA = new ProfitAnalyzer(d);
+        boolean cheapestOk = true;
+        for (int i = 0; i < d.getProductCount(); i++) {
+            PurchaseRecord c = dA.getCheapestLatestPrice(d.getProducts()[i].getId());
+            cheapestOk = cheapestOk && (c == null || d.findSupplier(c.getSupplierId()) != null);
+        }
+        check("a deleted supplier is never suggested as cheapest", cheapestOk);
+        d.clearAllData(dOwner);
+        check("clear all empties the shop but keeps users and settings", d.getProductCount() == 0
+                && d.getSupplierCount() == 0 && d.getPurchaseCount() == 0 && d.getSaleCount() == 0
+                && d.getUserCount() == 2 && d.getHistoryCount() == 1 && d.findUser("owner") != null);
+
         System.out.println();
         System.out.println(passed + " passed, " + failed + " failed");
     }

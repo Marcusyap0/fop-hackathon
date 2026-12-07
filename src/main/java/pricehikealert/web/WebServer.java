@@ -251,7 +251,23 @@ public class WebServer implements HttpHandler {
         }
         if (action.equals("reset")) {
             store.resetToDemo(user, DEMO_FOLDER);
-            return ok("Demo data restored.", false);
+            return ok("Demo data loaded.", false);
+        }
+        if (action.equals("clear")) {
+            store.clearAllData(user);
+            return ok("All shop data cleared. Add your products and suppliers to start.", false);
+        }
+        if (action.equals("delete-product")) {
+            store.checkMenuAccess(user, 4);
+            String name = store.getProduct(param("product")).getName();
+            store.deleteProduct(user, param("product"));
+            return ok(name + " deleted.", false);
+        }
+        if (action.equals("delete-supplier")) {
+            store.checkMenuAccess(user, 5);
+            String name = store.getSupplier(param("supplier")).getName();
+            store.deleteSupplier(user, param("supplier"));
+            return ok(name + " deleted. Its old purchases stay in the cost history.", false);
         }
         throw new InvalidInputException("Unknown action: " + action);
     }

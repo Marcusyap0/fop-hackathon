@@ -413,3 +413,4 @@ form .sheet-info { margin: 0 0 16px; }
 .mini-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px; margin: -6px; border: 0; border-radius: 10px; background: none; text-align: left; }
 .mini-btn:hover, .mini-btn.on { background: var(--raised); }
 .bad { color: var(--negative); }
+#deleteList { max-width: 520px; margin: 24px 0 0; }   /* same width as the form above it */

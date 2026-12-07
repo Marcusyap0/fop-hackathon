@@ -153,5 +153,5 @@ body { background: var(--bg); }
 input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(31, 122, 106, .16); }
 
 /* one-card form pages: the card lines up with the page title instead of floating in the middle */
-@media (min-width: 1024px) { .page > form.card { margin-left: max(0px, calc((100% - 1200px) / 2)); } }
+@media (min-width: 1024px) { .page > form.card, .page > #deleteList { margin-left: max(0px, calc((100% - 1200px) / 2)); } }
 .apply-price { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; }
