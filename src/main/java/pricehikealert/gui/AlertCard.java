@@ -62,8 +62,8 @@ public class AlertCard extends RoundPanel implements ActionListener {
         names.add(Theme.label(alert.getProduct().getName(), Theme.HEADING, Theme.INK));
         names.add(Theme.label("Latest delivery from " + (supplier == null ? "-" : supplier.getName()), Theme.SMALL, Theme.SLATE));
         top.add(names, BorderLayout.CENTER);
-        RoundPanel badge = new RoundPanel(new FlowLayout(FlowLayout.CENTER, 8, 3), Theme.MINT, null, 12);
-        badge.add(Theme.label(String.format("↗ +%.1f%%", alert.getIncreasePercent()), Theme.BOLD, Theme.WARNING));
+        RoundPanel badge = new RoundPanel(new FlowLayout(FlowLayout.CENTER, 8, 3), Theme.RED_SOFT, null, 8);
+        badge.add(Theme.label(String.format("↗ +%.1f%%", alert.getIncreasePercent()), Theme.BOLD, Theme.RED));
         JPanel badgeHolder = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         badgeHolder.setOpaque(false);
         badgeHolder.add(badge);
@@ -137,7 +137,7 @@ public class AlertCard extends RoundPanel implements ActionListener {
         JPanel p = new JPanel(new BorderLayout());
         p.setOpaque(false);
         p.add(Theme.label(name, Theme.SMALL_BOLD, Theme.SLATE), BorderLayout.NORTH);
-        JLabel v = Theme.label(value, Theme.BOLD, highlight ? Theme.WARNING : Theme.INK);
+        JLabel v = Theme.label(value, Theme.BOLD, highlight ? Theme.RED : Theme.INK);
         v.setVerticalAlignment(JLabel.TOP);
         p.add(v, BorderLayout.CENTER);
         return p;

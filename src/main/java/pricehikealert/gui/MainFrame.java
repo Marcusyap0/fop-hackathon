@@ -2,6 +2,7 @@ package pricehikealert.gui;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
@@ -67,12 +68,11 @@ public class MainFrame extends JFrame implements ActionListener {
         // Header: logo on the left, who is logged in and Log out on the right
         JPanel header = new JPanel(new BorderLayout());
         header.setBackground(Theme.CANVAS);
-        header.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.HAIRLINE),
-                BorderFactory.createEmptyBorder(10, 18, 10, 18)));
+        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.HAIRLINE));
         header.add(logo(), BorderLayout.WEST);
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         right.setOpaque(false);
+        right.setBorder(BorderFactory.createEmptyBorder(10, 18, 10, 18));
         right.add(Theme.label("<html><b>" + user.getUsername() + "</b> · " + user.getRole() + "</html>", Theme.BODY, Theme.SLATE));
         right.add(logoutButton);
         header.add(right, BorderLayout.EAST);
@@ -81,10 +81,8 @@ public class MainFrame extends JFrame implements ActionListener {
         // Sidebar
         JPanel sidebar = new JPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
-        sidebar.setBackground(Theme.CANVAS);
-        sidebar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 0, 1, Theme.HAIRLINE),
-                BorderFactory.createEmptyBorder(16, 12, 16, 12)));
+        sidebar.setBackground(Theme.INK);
+        sidebar.setBorder(BorderFactory.createEmptyBorder(16, 12, 16, 12));
         sidebar.setPreferredSize(new Dimension(300, 0));
         int allowed = user.getMenuOptions().length;
         for (int i = 0; i < navTargets.length; i++) {
@@ -92,7 +90,7 @@ public class MainFrame extends JFrame implements ActionListener {
             if (target == 4) {
                 sidebar.add(Box.createVerticalStrut(14));
                 JLabel ownerLabel = Theme.label(allowed < 4 ? "  OWNER TOOLS (LOCKED FOR STAFF)" : "  OWNER TOOLS",
-                        Theme.SMALL_BOLD, Theme.SLATE);
+                        Theme.SMALL_BOLD, Theme.ON_INK);
                 sidebar.add(ownerLabel);
                 sidebar.add(Box.createVerticalStrut(6));
             }
@@ -102,8 +100,13 @@ public class MainFrame extends JFrame implements ActionListener {
             navButtons[i].setHorizontalAlignment(JButton.LEFT);
             navButtons[i].setMaximumSize(new Dimension(276, 42));
             navButtons[i].setAlignmentX(0);
-            if (target != RECORD) {
+            if (target == RECORD) {
+                navButtons[i].setBackground(Theme.CANVAS);   // white Record button on the navy sidebar
+                navButtons[i].setForeground(Theme.INK);
+            } else {
                 ((RoundButton) navButtons[i]).setEdge(null);
+                navButtons[i].setBackground(Theme.INK);
+                navButtons[i].setForeground(Color.WHITE);
             }
             if (locked) {
                 navButtons[i].setForeground(Theme.STONE);
@@ -134,15 +137,14 @@ public class MainFrame extends JFrame implements ActionListener {
         showPage(HOME);
     }
 
-    /** The small navy logo with an orange rising line, plus the name. */
+    /** The logo on a navy block as wide as the sidebar: a red rising arrow, then the name in white. */
     private JPanel logo() {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        p.setOpaque(false);
-        RoundPanel mark = new RoundPanel(new FlowLayout(FlowLayout.CENTER, 0, 2), Theme.INK, null, 8);
-        mark.setPreferredSize(new Dimension(30, 30));
-        mark.add(Theme.label("↗", Theme.HEADING, Theme.ORANGE));
-        p.add(mark);
-        p.add(Theme.label("PriceHikeAlert", Theme.HEADING, Theme.INK));
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 14));
+        p.setBackground(Theme.INK);
+        p.setPreferredSize(new Dimension(300, 56));
+        p.setBorder(BorderFactory.createEmptyBorder(0, 14, 0, 0));
+        p.add(Theme.label("↗", Theme.HEADING, Theme.RED_ON_INK));
+        p.add(Theme.label("PriceHikeAlert", Theme.HEADING, Color.WHITE));
         return p;
     }
 
@@ -206,8 +208,8 @@ public class MainFrame extends JFrame implements ActionListener {
         cards.show(pageArea, "page" + number);
         for (int i = 0; i < navButtons.length; i++) {
             if (navTargets[i] != RECORD && navTargets[i] <= user.getMenuOptions().length) {
-                navButtons[i].setBackground(navTargets[i] == number ? Theme.MINT : Theme.CANVAS);
-                navButtons[i].setForeground(navTargets[i] == number ? Theme.WARNING : Theme.INK);
+                navButtons[i].setBackground(navTargets[i] == number ? Theme.YELLOW : Theme.INK);
+                navButtons[i].setForeground(navTargets[i] == number ? Theme.INK : Color.WHITE);
             }
         }
     }

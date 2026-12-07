@@ -3,15 +3,14 @@ package pricehikealert.gui;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.Polygon;
 import java.awt.RenderingHints;
 import javax.swing.JComponent;
 
 /**
- * Sparkline - a small line chart of a product's recent purchase costs (oldest on the left).
+ * Sparkline - a product's recent purchase costs drawn as a route (oldest on the left):
+ * each delivery is a stop on a navy line, and the last leg turns red when it went up.
  * It only draws the values ProfitAnalyzer.getRecentCosts() gives it; it calculates nothing else.
  */
 public class Sparkline extends JComponent {
@@ -20,8 +19,8 @@ public class Sparkline extends JComponent {
 
     public Sparkline(double[] values) {
         this.values = values;
-        setPreferredSize(new Dimension(300, 60));
-        setMinimumSize(new Dimension(100, 60));
+        setPreferredSize(new Dimension(300, 64));
+        setMinimumSize(new Dimension(100, 64));
     }
 
     @Override
@@ -33,7 +32,7 @@ public class Sparkline extends JComponent {
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         int w = getWidth();
         int h = getHeight();
-        int pad = 6;
+        int pad = 10;
         double min = values[0];
         double max = values[0];
         for (int i = 1; i < values.length; i++) {
@@ -48,25 +47,25 @@ public class Sparkline extends JComponent {
             xs[i] = pad + i * (w - 2 * pad) / (values.length - 1);
             ys[i] = (int) (h - pad - (values[i] - min) / span * (h - 2 * pad));
         }
-
-        // soft orange area under the line
-        Polygon area = new Polygon();
-        area.addPoint(xs[0], h);
-        for (int i = 0; i < values.length; i++) {
-            area.addPoint(xs[i], ys[i]);
-        }
-        area.addPoint(xs[values.length - 1], h);
-        g2.setPaint(new GradientPaint(0, 0, new Color(240, 84, 45, 70), 0, h, new Color(240, 84, 45, 0)));
-        g2.fill(area);
-
-        g2.setColor(Theme.ORANGE);
-        g2.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g2.drawPolyline(xs, ys, values.length);
         int last = values.length - 1;
-        g2.setColor(Color.WHITE);
-        g2.fillOval(xs[last] - 6, ys[last] - 6, 12, 12);
-        g2.setColor(Theme.ORANGE);
-        g2.fillOval(xs[last] - 4, ys[last] - 4, 8, 8);
+        boolean rose = values[last] > values[last - 1];
+
+        // the route: navy up to the stop before the latest, then the last leg (red if it went up)
+        g2.setStroke(new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.setColor(Theme.INK);
+        g2.drawPolyline(xs, ys, last);
+        g2.setColor(rose ? Theme.RED : Theme.INK);
+        g2.drawLine(xs[last - 1], ys[last - 1], xs[last], ys[last]);
+
+        // the stops: white rings, the latest one bigger
+        g2.setStroke(new BasicStroke(3f));
+        for (int i = 0; i <= last; i++) {
+            int r = (i == last) ? 7 : 5;
+            g2.setColor(Color.WHITE);
+            g2.fillOval(xs[i] - r, ys[i] - r, 2 * r, 2 * r);
+            g2.setColor(i == last && rose ? Theme.RED : Theme.INK);
+            g2.drawOval(xs[i] - r, ys[i] - r, 2 * r, 2 * r);
+        }
         g2.dispose();
     }
 }

@@ -11,24 +11,30 @@ import javax.swing.JTextArea;
 import javax.swing.UIManager;
 
 /**
- * Theme - the colours and fonts of the whole GUI (the "Mesh" design in DESIGN.md:
- * deep navy ink, orange accent, soft grey page, white cards), plus small helpers that
- * style buttons, labels and tables the same way everywhere. The web page uses the same colours.
+ * Theme - the colours and fonts of the whole GUI (the "route map" look in DESIGN.md, same as
+ * the web page): a navy sidebar, white pages, yellow only for what is selected, red only for
+ * a price rise. Plus small helpers that style buttons, labels and tables the same way everywhere.
  */
 public class Theme {
 
-    public static final Color CANVAS = new Color(0xffffff);     // cards, header, sidebar
-    public static final Color SURFACE = new Color(0xf6f9fc);    // page background
-    public static final Color HAIRLINE = new Color(0xe3e8ee);
-    public static final Color INK = new Color(0x0d253d);        // main text, dark hero
-    public static final Color SLATE = new Color(0x64748d);      // secondary text
-    public static final Color STONE = new Color(0x9aa8ba);      // locked / disabled
-    public static final Color PRIMARY = new Color(0xc73a16);    // buttons (white text is readable on it)
-    public static final Color ORANGE = new Color(0xf0542d);     // lines and dots only
-    public static final Color MINT = new Color(0xfff1ec);       // soft orange: selection and active menu
-    public static final Color WARNING = new Color(0xb93814);
-    public static final Color ERROR = new Color(0xc4183c);
-    public static final Color SUCCESS = new Color(0x0a7a52);
+    public static final Color CANVAS = new Color(0xffffff);     // cards and header
+    public static final Color SURFACE = new Color(0xf3f5f8);    // page background
+    public static final Color HAIRLINE = new Color(0xe2e6ed);
+    public static final Color INK = new Color(0x13203b);        // navy: main text, sidebar, dark panels
+    public static final Color INK_2 = new Color(0x1f2f52);      // a lighter navy for things on the sidebar
+    public static final Color ON_INK = new Color(0xc3cbdb);     // quiet text on navy
+    public static final Color SLATE = new Color(0x5b6579);      // secondary text
+    public static final Color STONE = new Color(0x7f8aa3);      // locked / disabled
+    public static final Color PRIMARY = INK;                    // main buttons are navy with white text
+    public static final Color YELLOW = new Color(0xffc72c);     // signage yellow: only what is selected
+    public static final Color SELECT = new Color(0xfff8e0);     // soft yellow: selected rows
+    public static final Color RED = new Color(0xc8281e);        // only a price rise and what it cost
+    public static final Color RED_SOFT = new Color(0xfdecea);
+    public static final Color RED_ON_INK = new Color(0xff5a4e); // red that reads on navy
+    public static final Color AMBER = new Color(0x9a4f00);      // low stock, warnings
+    public static final Color WARNING = AMBER;
+    public static final Color ERROR = RED;
+    public static final Color SUCCESS = new Color(0x15734a);
     public static final Color BUBBLE = new Color(0xdcf8c6);     // WhatsApp-style message bubble
 
     public static final Font BODY = new Font("SansSerif", Font.PLAIN, 14);
@@ -53,16 +59,16 @@ public class Theme {
         UIManager.put("PasswordField.font", BODY);
         UIManager.put("ComboBox.font", BODY);
         UIManager.put("ComboBox.background", CANVAS);
-        UIManager.put("ComboBox.selectionBackground", MINT);
+        UIManager.put("ComboBox.selectionBackground", SELECT);
         UIManager.put("ComboBox.selectionForeground", INK);
         UIManager.put("OptionPane.messageFont", BODY);
         UIManager.put("ScrollPane.border", BorderFactory.createLineBorder(HAIRLINE));
         UIManager.put("TextField.border", BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(0xc9d6e4)), BorderFactory.createEmptyBorder(4, 10, 4, 10)));
+                BorderFactory.createLineBorder(new Color(0xc5ccd8)), BorderFactory.createEmptyBorder(4, 10, 4, 10)));
         UIManager.put("PasswordField.border", UIManager.get("TextField.border"));
     }
 
-    /** A rounded pill button: orange with white text if primary, otherwise white with a grey edge. */
+    /** A rounded button: navy with white text if primary, otherwise white with a grey edge. */
     public static JButton button(String text, boolean primary) {
         RoundButton b = new RoundButton(text);
         b.setFont(BOLD);
@@ -88,7 +94,7 @@ public class Theme {
 
     /** A white rounded card with a thin border and inner padding. */
     public static RoundPanel card() {
-        RoundPanel p = new RoundPanel(CANVAS, HAIRLINE, 16);
+        RoundPanel p = new RoundPanel(CANVAS, HAIRLINE, 10);
         p.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
         return p;
     }
@@ -100,7 +106,7 @@ public class Theme {
         table.setRowHeight(34);
         table.setShowVerticalLines(false);
         table.setGridColor(HAIRLINE);
-        table.setSelectionBackground(MINT);
+        table.setSelectionBackground(SELECT);
         table.setSelectionForeground(INK);
         table.getTableHeader().setFont(SMALL_BOLD);
         table.getTableHeader().setForeground(SLATE);

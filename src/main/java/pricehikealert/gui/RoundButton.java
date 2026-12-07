@@ -8,7 +8,7 @@ import java.awt.RenderingHints;
 import javax.swing.JButton;
 
 /**
- * RoundButton - a JButton drawn as a rounded pill. It overrides paintComponent to fill
+ * RoundButton - a JButton drawn as a rounded rectangle. It overrides paintComponent to fill
  * the rounded shape itself (a little darker while pressed), then lets JButton draw the text.
  */
 public class RoundButton extends JButton {
@@ -39,7 +39,7 @@ public class RoundButton extends JButton {
         } else if (getModel().isRollover()) {
             fill = blend(fill, Color.BLACK, 0.08);
         }
-        int arc = getHeight();
+        int arc = 12;
         g2.setColor(fill);
         g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, arc, arc);
         if (edge != null) {

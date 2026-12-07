@@ -85,11 +85,11 @@ public class DashboardPage extends Page {
         JPanel stats = new JPanel(new GridLayout(1, 3, 12, 0));
         stats.setOpaque(false);
         stats.setBorder(BorderFactory.createEmptyBorder(14, 0, 4, 0));
-        stats.add(stat(alerts.length, "Price hikes", alerts.length > 0 ? Theme.WARNING : Theme.INK));
+        stats.add(stat(alerts.length, "Price hikes", alerts.length > 0 ? Theme.RED : Theme.INK));
         int below = analyzer.countBelowTarget();
-        stats.add(stat(below, "Below " + percent(store.getTargetMarginPercent()) + " target", below > 0 ? Theme.WARNING : Theme.INK));
+        stats.add(stat(below, "Below " + percent(store.getTargetMarginPercent()) + " target", Theme.INK));
         int low = analyzer.countLowStock();
-        stats.add(stat(low, "Low stock", low > 0 ? Theme.ERROR : Theme.INK));
+        stats.add(stat(low, "Low stock", low > 0 ? Theme.AMBER : Theme.INK));
         addBlock(stats);
 
         JPanel head = section("Needs attention", alerts.length + (alerts.length == 1 ? " alert" : " alerts"));
@@ -142,10 +142,10 @@ public class DashboardPage extends Page {
             if (analyzer.isLowStock(p)) {
                 JPanel row = new JPanel(new BorderLayout());
                 row.setOpaque(false);
-                row.add(Theme.label("<html><b>" + p.getName() + "</b><br><font color='#64748d'>" + p.getId()
+                row.add(Theme.label("<html><b>" + p.getName() + "</b><br><font color='#5b6579'>" + p.getId()
                         + String.format(" · Sells at RM%.2f", p.getSellingPrice()) + "</font></html>", Theme.BODY, Theme.INK),
                         BorderLayout.CENTER);
-                row.add(Theme.label(p.getStock() + " left", Theme.BOLD, Theme.ERROR), BorderLayout.EAST);
+                row.add(Theme.label(p.getStock() + " left", Theme.BOLD, Theme.AMBER), BorderLayout.EAST);
                 list.add(row);
                 count++;
             }
