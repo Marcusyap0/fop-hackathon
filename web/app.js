@@ -51,6 +51,13 @@ const itemLabel = (n) => ITEM_LABELS[n] || data.menu[n - 1];
 // Short button labels for NegotiationAssistant.LANGUAGES (same order).
 const SHORT_LANG = ["Malay", "English", "Manglish"];
 
+// Each supplier draws in its own line colour, by its place in Java's supplier list (display only).
+const LINE_COLORS = ["#2563c9", "#1d8a4e", "#e2770d", "#7d3fa8", "#00849b", "#8a5a2b"];
+function lineDot(supplierName) {
+  const i = Math.max(0, data.suppliers.findIndex((s) => s.name === supplierName));
+  return `<i class="line-dot" style="--line-c:${LINE_COLORS[i % LINE_COLORS.length]}" aria-hidden="true"></i>`;
+}
+
 // Shows "20.0" as "20" (display only).
 const pct = (v) => String(v).replace(/\.0$/, "");
 
@@ -177,6 +184,9 @@ function showLogin() {
 $("loginForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = new FormData(event.target);
+  const button = event.target.querySelector("button[type=submit]");
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
   try {
     const reply = await api("login", { username: form.get("username"), password: form.get("password") });
     token = reply.token;
@@ -187,6 +197,8 @@ $("loginForm").addEventListener("submit", async (event) => {
   } catch (e) {
     showError(e);
   }
+  button.disabled = false;
+  button.removeAttribute("aria-busy");
 });
 
 $("logout").innerHTML = icon("logout");
@@ -221,7 +233,10 @@ const TABS = [
 
 function drawTabs() {
   const active = view.startsWith("item-") ? "more" : view;
-  const tab = (id, label, ic, on) => `<button class="tab ${on ? "active" : ""}" data-tab="${id}" type="button" ${on ? 'aria-current="page"' : ""}>${icon(ic)}<span>${label}</span></button>`;
+  // Home carries the number of price hikes (owner), Stock the number running low; Java counts both
+  const counts = { home: data.user.owner ? data.dashboard.alerts : 0, stock: data.dashboard.lowStock };
+  const badge = (id) => counts[id] ? `<span class="tab-count ${id === "stock" ? "amber" : ""}" aria-label="${counts[id]} ${id === "home" ? "price hikes" : "low stock"}">${counts[id]}</span>` : "";
+  const tab = (id, label, ic, on) => `<button class="tab ${on ? "active" : ""}" data-tab="${id}" type="button" ${on ? 'aria-current="page"' : ""}>${icon(ic)}<span>${label}</span>${badge(id)}</button>`;
   const record = `<button class="tab tab-record" data-tab="record" type="button">${icon("plus")}<span>Record</span></button>`;
   if (!isWide()) {
     $("tabs").innerHTML = tab("home", "Home", "home", active === "home") + tab("stock", "Stock", "box", active === "stock")
@@ -331,22 +346,6 @@ async function openItem(n) {
 
 // ---------- home ----------
 
-// The navy card at the top of home: the one number that matters most, and where to go next.
-function hero(label, value, note, target, cta) {
-  return `<section class="hero"><p class="hero-label">${esc(label)}</p>
-    <p class="hero-value kpi-value">${esc(value)}</p><p class="hero-note">${note}</p>
-    ${target ? `<button class="hero-cta" type="button" data-go="${target}">${esc(cta)} ${icon("right")}</button>` : ""}</section>`;
-}
-
-// One key figure: label, number in mono, and what it is measured against. Clicking opens the page behind it.
-function kpi(label, value, note, target, cls, iconName, tone) {
-  const tag = target ? "button" : "div";
-  return `<${tag} class="kpi ${cls || ""}" ${target ? `type="button" data-go="${target}"` : ""}>
-    ${iconName ? `<span class="kpi-icon ${tone || ""}">${icon(iconName)}</span>` : ""}
-    <span class="kpi-label">${esc(label)}</span><span class="kpi-value ${cls === "bad" ? "bad" : ""}">${esc(value)}</span>
-    <span class="kpi-note">${esc(note)}</span></${tag}>`;
-}
-
 function bindStats() {
   document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
     const target = b.dataset.go;
@@ -385,14 +384,12 @@ function homeDreams() {
       <small>${esc(label)}</small><span class="gl-row"><b class="kpi-value">${esc(value)}</b><small class="gl-note">${esc(note)}</small></span>
       <span class="gl-go">${icon("right")}</span></button>`;
   const todo = low.length + below.length;
-  return `<header class="em-head"><h1 class="page-title">Overview</h1>
-      <p class="page-sub"><b>Welcome, ${esc(data.user.name)}.</b> You have ${d.alerts} price ${d.alerts === 1 ? "hike" : "hikes"} to check today.</p></header>
+  return `<header class="em-head"><div><h1 class="page-title">Overview</h1>
+      <p class="page-sub"><b>Welcome, ${esc(data.user.name)}.</b> You have ${d.alerts} price ${d.alerts === 1 ? "hike" : "hikes"} to check today. ${d.products} products · ${d.totalStock} units in stock</p></div>
+      <p class="em-settings"><span>Target margin <b>${target}</b> · Hike alert above <b>${esc(pct(data.settings.threshold))}%</b></span>
+        <button class="em-chip" type="button" data-go="item-7">${icon("sliders")} Edit</button></p></header>
 
-    <section class="card em-card glance">
-      <header class="em-card-head"><div><h2>Today at a glance</h2>
-        <p>${d.products} products · ${d.totalStock} units in stock</p></div>
-        <p class="em-settings"><span>Target margin <b>${target}</b> · Hike alert above <b>${esc(pct(data.settings.threshold))}%</b></span>
-          <button class="em-chip" type="button" data-go="item-7">${icon("sliders")} Edit</button></p></header>
+    <section class="glance" aria-label="Today at a glance">
       <div class="gl-grid">
         ${stat("Extra paid", d.extraCost, "latest deliveries", "item-8")}
         ${stat("Price hikes", d.alerts, "cost up >" + pct(data.settings.threshold) + "%", "item-8")}
@@ -433,7 +430,7 @@ function hikePanel(a) {
   return `<article class="alert-card hike-panel" data-id="${esc(a.id)}">
       <div class="hp-top"><div><small>Extra paid on the latest delivery of ${esc(a.product)}</small>
         <span class="hp-line"><b class="hp-big">${esc(a.extra)}</b><span class="hp-rise"><span class="badge">${icon("up")}${esc(a.rise)}</span> vs earlier average</span></span>
-        <p>${esc(a.supplier)} · ${esc(a.date)} · ${a.qty} units · margin now ${esc(a.margin)}</p></div></div>
+        <p>${lineDot(a.supplier)}${esc(a.supplier)} · ${esc(a.date)} · ${a.qty} units · margin now ${esc(a.margin)}</p></div></div>
       ${costChart(a)}
       ${a.cheapest === "-" ? "" : `<p class="cheap">Cheapest latest price: <b>${esc(a.cheapest)}</b></p>`}
       <div class="hp-actions"><button class="primary ai-go" type="button">${aiButtonText(!!aiReplies[replyKey(a.id)])}</button>
@@ -453,21 +450,20 @@ function bindRecordButtons() {
 function drawStaffHome() {
   const d = data.dashboard;
   const low = data.products.filter((p) => p.low);
-  $("page").innerHTML = `
+  $("page").innerHTML = `<div class="staff">
     <header class="page-head"><h1 class="page-title">Overview</h1>
       <p class="page-sub">Record every delivery and sale so the owner's numbers stay right</p></header>
-    ${hero("Stock in the shop", d.totalStock + " units", "across " + d.products + " products", "stock", "View stock")}
-    <div class="stat-cards two">
-      ${kpi("Products", d.products, "in the shop", "stock", "", "grid", "blue")}
-      ${kpi("Low stock", d.lowStock, d.lowLevel + " or fewer left", "stock", d.lowStock > 0 ? "bad" : "", "box", "orange")}
-    </div>
-    <div class="actions" style="margin-top:16px">
+    <section class="glance" aria-label="Today at a glance"><div class="gl-grid">
+      ${[["Units in stock", d.totalStock, "across the shop"], ["Products", d.products, "in the shop"], ["Low stock", d.lowStock, d.lowLevel + " or fewer left"]].map(([label, value, note]) =>
+        `<button class="gl-item" type="button" data-go="stock"><small>${esc(label)}</small><span class="gl-row"><b class="kpi-value">${esc(value)}</b><small class="gl-note">${esc(note)}</small></span><span class="gl-go">${icon("right")}</span></button>`).join("")}
+    </div></section>
+    <div class="actions">
       <button class="primary" type="button" id="recBuy">${icon("plus")} Record a purchase</button>
       <button class="ghost" type="button" id="recSell">Record a sale</button>
     </div>
     <div class="section"><h2>Running low<span class="count">${low.length}</span></h2></div>
-    ${low.length === 0 ? `<div class="card empty"><b>Nothing is running low</b>Every product has more than ${d.lowLevel} units</div>`
-      : `<ul class="list">${low.map(productRow).join("")}</ul>`}`;
+    ${low.length === 0 ? `<div class="empty"><b>Nothing is running low</b>Every product has more than ${d.lowLevel} units</div>`
+      : `<ul class="list">${low.map(productRow).join("")}</ul>`}</div>`;
   bindStats();
   $("recBuy").addEventListener("click", () => openRecord("purchase"));
   $("recSell").addEventListener("click", () => openRecord("sale"));
@@ -475,31 +471,34 @@ function drawStaffHome() {
 
 // ---------- price hikes: table + detail with the cost chart and the AI draft ----------
 
-// The one chart: the cost of each recent delivery, the earlier average (dashed) and the latest delivery in orange.
-// Every value comes from Java; this only places them on the screen.
+// The one chart, drawn as a route: each delivery is a stop at its cost (Java's values, to scale),
+// the earlier stops joined in navy, the ride into the latest stop in red, the earlier average dashed.
 function costChart(a) {
   const v = a.trend;
   if (v.length < 2) return "";
   const avg = parseFloat(a.before.replace("RM", ""));
   // Drawn at about the width it is shown at, so the labels keep their real size.
-  const w = Math.max(300, Math.min(760, ($("page").clientWidth || 360) - (isWide() ? 560 : 64))), h = 210, left = 104, right = 8, top = 22, bottom = 26;   // the left gutter holds the "Avg" tag
-  const lo = Math.min(avg, ...v), hi = Math.max(avg, ...v);
-  const floor = lo - (hi - lo) * 0.9 - 0.5;   // bars start below the cheapest delivery so the differences show
-  const y = (c) => top + (hi - c) / (hi - floor) * (h - top - bottom);
-  const slot = (w - left - right) / v.length, bw = Math.min(64, slot * 0.72);
+  const w = Math.max(300, Math.min(760, ($("page").clientWidth || 360) - (isWide() ? 560 : 32))), h = 190, left = 112, right = 28, top = 30, bottom = 30;   // the left gutter holds the "Avg" tag
+  const lo = Math.min(avg, ...v), hi = Math.max(avg, ...v), pad = (hi - lo) * 0.18 || 1;
+  const y = (c) => top + (hi + pad * 0.3 - c) / (hi - lo + pad * 1.3) * (h - top - bottom);
+  const x = (i) => left + i * (w - left - right) / (v.length - 1);
   const last = v.length - 1;
-  const bars = v.map((c, i) => {
-    const x = left + i * slot + (slot - bw) / 2, yy = y(c), now = i === last;
-    return `<g class="bar ${now ? "now" : ""}" style="animation-delay:${i * 0.06}s"><rect x="${x.toFixed(1)}" y="${yy.toFixed(1)}" width="${bw.toFixed(1)}" height="${(h - bottom - yy).toFixed(1)}" rx="4"/>
-      <text class="bar-val" x="${(x + bw / 2).toFixed(1)}" y="${(yy - 7).toFixed(1)}" text-anchor="middle">${c.toFixed(2)}</text>
-      <text class="bar-x" x="${(x + bw / 2).toFixed(1)}" y="${h - 7}" text-anchor="middle">${now ? "Latest" : "#" + (i + 1)}</text></g>`;
+  const pts = v.map((c, i) => [x(i).toFixed(1), y(c).toFixed(1)]);
+  const before = pts.slice(0, last).map((p) => p.join(",")).join(" ");
+  const stops = v.map((c, i) => {
+    const now = i === last, [px, py] = pts[i];
+    return `<circle class="stop ${now ? "now" : ""}" cx="${px}" cy="${py}" r="${now ? 9 : 6.5}"/>
+      <text class="stop-val ${now ? "now" : ""}" x="${px}" y="${(py - (now ? 16 : 13)).toFixed(1)}" text-anchor="middle">${c.toFixed(2)}</text>
+      <text class="stop-x ${now ? "now" : ""}" x="${px}" y="${h - 6}" text-anchor="middle">${now ? "Latest" : "#" + (i + 1)}</text>`;
   }).join("");
   const ya = y(avg).toFixed(1);
   return `<div class="chart">
     <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Cost of the last ${v.length} deliveries: RM${v.map((c) => c.toFixed(2)).join(", RM")}. Earlier average ${esc(a.before)}.">
-      ${bars}
-      <line class="avg-line" x1="${left - 8}" x2="${w - right}" y1="${ya}" y2="${ya}" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
-      <g class="avg-tag"><rect x="0" y="${(ya - 10).toFixed(1)}" width="96" height="20" rx="4"/><text x="8" y="${(+ya + 4).toFixed(1)}">Avg ${esc(a.before)}</text></g>
+      <line class="avg-line" x1="${left - 12}" x2="${w - right + 12}" y1="${ya}" y2="${ya}" stroke-dasharray="4 5"/>
+      <g class="avg-tag"><rect x="0.5" y="${(ya - 11).toFixed(1)}" width="98" height="22" rx="11"/><text x="49.5" y="${(+ya + 4).toFixed(1)}" text-anchor="middle">Avg ${esc(a.before)}</text></g>
+      ${last > 1 ? `<polyline class="route" points="${before}" pathLength="1"/>` : ""}
+      <polyline class="route hike" points="${pts[last - 1].join(",")} ${pts[last].join(",")}" pathLength="1"/>
+      ${stops}
     </svg></div>
     <div class="chart-legend"><span><i></i>Cost per unit, each delivery (RM)</span><span><i class="avg"></i>Average of the 3 before: ${esc(a.before)}</span><span><i class="now"></i>Latest: ${esc(a.latest)}</span></div>`;
 }
@@ -525,7 +524,7 @@ function alertCard(a) {
   return `
     <article class="alert-card" data-id="${esc(a.id)}">
       <header>
-        <div><h3>${esc(a.product)}</h3><p>Latest delivery from ${esc(a.supplier)}</p></div>
+        <div><h3>${esc(a.product)}</h3><p>${lineDot(a.supplier)}Latest delivery from ${esc(a.supplier)}</p></div>
         <span class="rise badge">${esc(a.rise)}</span>
       </header>
       ${a.cheapest === "-" ? "" : `<p class="cheap">Cheapest latest price: <b>${esc(a.cheapest)}</b></p>`}
@@ -546,7 +545,7 @@ function alertsSection(headTag) {
   const count = data.alerts.length;
   const head = `<div class="section"><${headTag}>Price hikes<span class="count">${count}</span></${headTag}>${count ? languageSeg() : ""}</div>`;
   if (count === 0) {
-    return head + `<div class="card empty"><b>No price hikes right now</b>Every latest delivery is within ${esc(pct(data.settings.threshold))}% of the ones before it</div>`;
+    return head + `<div class="empty"><b>No price hikes right now</b>Every latest delivery is within ${esc(pct(data.settings.threshold))}% of the ones before it</div>`;
   }
   // a computer always shows one detail panel; a phone starts with every row closed
   if (!data.alerts.some((a) => a.id === selectedAlert)) selectedAlert = isWide() ? data.alerts[0].id : "";
@@ -554,7 +553,7 @@ function alertsSection(headTag) {
   const rows = data.alerts.map((a) => {
     const on = a.id === selectedAlert;
     return `<button class="trow ${on ? "on" : ""}" type="button" aria-expanded="${on}" data-pick="${esc(a.id)}">
-        <span><b>${esc(a.product)}</b><small>${esc(a.supplier)}</small></span>
+        <span><b>${esc(a.product)}</b><small>${lineDot(a.supplier)}${esc(a.supplier)}</small></span>
         <span class="r"><span class="badge">${esc(a.rise)}</span></span><span class="r num">${esc(a.extra)}</span></button>`
       + (on && !isWide() ? `<div class="detail-inline">${alertCard(a)}</div>` : "");
   }).join("");
@@ -609,6 +608,7 @@ async function askAI(card) {
   const button = card.querySelector(".ai-go");
   const out = card.querySelector(".ai-out");
   button.disabled = true;
+  button.setAttribute("aria-busy", "true");
   button.innerHTML = `${icon("message")}<span>Writing in ${esc(SHORT_LANG[msgLang])}...</span>`;
   out.classList.remove("hidden");
   out.innerHTML = `<div class="ai-note">Writing your message to the supplier. This takes a few seconds.</div>`;
@@ -624,6 +624,7 @@ async function askAI(card) {
     showError(e);
   }
   button.disabled = false;
+  button.removeAttribute("aria-busy");
   button.innerHTML = aiButtonText(true);
 }
 
@@ -730,6 +731,7 @@ function formPage(heading, sub, fields, buttonText, action, after) {
     event.preventDefault();
     const button = event.target.querySelector("button[type=submit]");
     button.disabled = true;
+    button.setAttribute("aria-busy", "true");
     try {
       const reply = await api(action, Object.fromEntries(new FormData(event.target)));
       $("result").className = "result" + (reply.warning ? " warn" : "");
@@ -746,6 +748,7 @@ function formPage(heading, sub, fields, buttonText, action, after) {
       $("result").innerHTML = `<b>${esc(errorTitle(e))}</b>${esc(e.message || "Something went wrong.")}`;
     }
     button.disabled = false;
+    button.removeAttribute("aria-busy");
   });
 }
 
@@ -903,16 +906,63 @@ let sheetOpener = null;   // the button that opened the sheet gets focus back wh
 function openRecord(mode, product) {
   sheetMode = mode;
   sheetOpener = document.activeElement;
-  $("sheet").classList.remove("hidden");
+  $("sheet").classList.remove("hidden", "closing");
+  $("sheetPanel").style.transform = "";
   drawSheet(product);
   $("recProduct").focus();
 }
 
 function closeSheet() {
-  if ($("sheet").classList.contains("hidden")) return;
-  $("sheet").classList.add("hidden");
+  const sheet = $("sheet");
+  if (sheet.classList.contains("hidden") || sheet.classList.contains("closing")) return;
+  if (!$("sheetPanel").style.transform) $("sheetPanel").classList.remove("settle");   // not a drag: play the exit animation
+  sheet.classList.add("closing");   // plays the entrance backwards, then hides
+  setTimeout(() => {
+    sheet.classList.add("hidden");
+    sheet.classList.remove("closing");
+    $("sheetPanel").style.transform = "";
+    $("sheetPanel").classList.remove("settle");
+  }, calm.matches ? 150 : 300);
   if (sheetOpener && document.contains(sheetOpener)) sheetOpener.focus();
 }
+
+// Phones: drag the sheet's top edge down to close it. It follows the finger 1:1, resists when pulled up,
+// and on release the finger's speed decides: a flick or a long pull closes, a short one springs back.
+(function sheetDrag() {
+  const panel = $("sheetPanel");
+  let startY = 0, lastY = 0, lastT = 0, v = 0, dragging = false;
+  const rubber = (d, size) => (d * size * 0.55) / (size + 0.55 * Math.abs(d));
+  panel.addEventListener("pointerdown", (e) => {
+    // only the top strip (grab bar and title) starts a drag, so the form inside still scrolls and taps normally
+    if (isWide() || e.clientY - panel.getBoundingClientRect().top > 72 || e.target.closest("button, select, input")) return;
+    dragging = true; startY = lastY = e.clientY; lastT = e.timeStamp; v = 0;
+    panel.setPointerCapture(e.pointerId);
+    panel.classList.remove("settle");
+    $("sheet").classList.add("dragging");
+  });
+  panel.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const d = e.clientY - startY;
+    if (e.timeStamp > lastT) v = (e.clientY - lastY) / (e.timeStamp - lastT) * 1000;   // px per second
+    lastY = e.clientY; lastT = e.timeStamp;
+    panel.style.transform = `translateY(${d >= 0 ? d : rubber(d, panel.offsetHeight)}px)`;
+  });
+  const release = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    $("sheet").classList.remove("dragging");
+    const d = Math.max(0, e.clientY - startY);
+    const projected = d + (v / 1000) * 0.998 / (1 - 0.998);   // where the flick would coast to
+    panel.classList.add("settle");   // carry on from where the finger let go, never jump
+    if (projected > panel.offsetHeight / 3) {
+      panel.style.transform = "translateY(100%)";
+      return closeSheet();
+    }
+    panel.style.transform = "";
+  };
+  panel.addEventListener("pointerup", release);
+  panel.addEventListener("pointercancel", release);
+})();
 
 // While the sheet is open, Tab and Shift+Tab move only between its own controls.
 $("sheet").addEventListener("keydown", (e) => {
@@ -964,6 +1014,7 @@ function drawSheet(keepProduct) {
     event.preventDefault();
     const button = event.target.querySelector("button[type=submit]");
     button.disabled = true;
+    button.setAttribute("aria-busy", "true");
     try {
       const reply = await api(sheetMode, Object.fromEntries(new FormData(event.target)));
       closeSheet();
@@ -974,6 +1025,7 @@ function drawSheet(keepProduct) {
       $("recError").innerHTML = `<b>${esc(errorTitle(e))}</b>${esc(e.message || "Something went wrong.")}`;
       $("recError").classList.remove("hidden");
       button.disabled = false;
+      button.removeAttribute("aria-busy");
     }
   });
 }
