@@ -117,11 +117,17 @@ public class Store {
         return String.format("P%03d", biggest + 1);
     }
 
-    /** The next free supplier ID, e.g. S004 when S003 is the biggest. */
+    /**
+     * The next free supplier ID, e.g. S004 when S003 is the biggest. Purchases are checked too, so a deleted
+     * supplier's ID is never given to a new supplier (its old purchases would look like the new one's).
+     */
     public String nextSupplierId() {
         int biggest = 0;
         for (int i = 0; i < supplierCount; i++) {
             biggest = Math.max(biggest, idNumber(suppliers[i].getId(), "S"));
+        }
+        for (int i = 0; i < purchaseCount; i++) {
+            biggest = Math.max(biggest, idNumber(purchases[i].getSupplierId(), "S"));
         }
         return String.format("S%03d", biggest + 1);
     }
@@ -610,6 +616,116 @@ public class Store {
         historyCount = 0; // the demo starts with an empty history ...
         files.loadAll(this);
         log(user, "Reset demo data"); // ... whose first line says who reset it
+        save();
+    }
+
+    /**
+     * Owner only: removes a product that the shop no longer sells, together with its purchase and sale
+     * records (every report looks the product up, so no record may point to a missing product).
+     * The history keeps its lines, and one more line says what was deleted.
+     */
+    public void deleteProduct(User user, String productId)
+            throws PermissionDeniedException, InvalidInputException, IOException {
+        requirePricingPermission(user, "delete products");
+        Product product = getProduct(productId);
+        int keptPurchases = 0;
+        for (int i = 0; i < purchaseCount; i++) {
+            if (!purchases[i].getProductId().equalsIgnoreCase(product.getId())) {
+                purchases[keptPurchases] = purchases[i];
+                keptPurchases++;
+            }
+        }
+        int removedPurchases = purchaseCount - keptPurchases;
+        for (int i = keptPurchases; i < purchaseCount; i++) {
+            purchases[i] = null;
+        }
+        purchaseCount = keptPurchases;
+        int keptSales = 0;
+        for (int i = 0; i < saleCount; i++) {
+            if (!sales[i].getProductId().equalsIgnoreCase(product.getId())) {
+                sales[keptSales] = sales[i];
+                keptSales++;
+            }
+        }
+        int removedSales = saleCount - keptSales;
+        for (int i = keptSales; i < saleCount; i++) {
+            sales[i] = null;
+        }
+        saleCount = keptSales;
+        if (removedPurchases > 0) {
+            lastPurchaseBy = ""; // the records moved, so Staff "undo my last one" no longer points to the right record
+        }
+        if (removedSales > 0) {
+            lastSaleBy = "";
+        }
+        removeProductFromArray(product);
+        log(user, "Deleted product " + product.getId() + " " + product.getName() + " with "
+                + removedPurchases + " purchases and " + removedSales + " sales");
+        save();
+    }
+
+    private void removeProductFromArray(Product product) {
+        for (int i = 0; i < productCount; i++) {
+            if (products[i] == product) {
+                for (int j = i; j < productCount - 1; j++) {
+                    products[j] = products[j + 1];
+                }
+                productCount--;
+                products[productCount] = null;
+                return;
+            }
+        }
+    }
+
+    /**
+     * Owner only: removes a supplier the shop stopped buying from (e.g. it closed down).
+     * Its old purchases stay, because they are still the true cost history of each product;
+     * screens show the supplier's ID for them, and it is never suggested as the cheapest supplier again.
+     */
+    public void deleteSupplier(User user, String supplierId)
+            throws PermissionDeniedException, InvalidInputException, IOException {
+        requirePricingPermission(user, "delete suppliers");
+        Supplier supplier = getSupplier(supplierId);
+        for (int i = 0; i < supplierCount; i++) {
+            if (suppliers[i] == supplier) {
+                for (int j = i; j < supplierCount - 1; j++) {
+                    suppliers[j] = suppliers[j + 1];
+                }
+                supplierCount--;
+                suppliers[supplierCount] = null;
+                break;
+            }
+        }
+        log(user, "Deleted supplier " + supplier.getId() + " " + supplier.getName());
+        save();
+    }
+
+    /**
+     * Owner only: empties the shop (products, suppliers, purchases, sales and history) so a real shop
+     * can start from zero. Users and settings stay, so the Owner can still log in.
+     */
+    public void clearAllData(User user) throws PermissionDeniedException, IOException {
+        requirePricingPermission(user, "clear all data");
+        for (int i = 0; i < productCount; i++) {
+            products[i] = null;
+        }
+        for (int i = 0; i < supplierCount; i++) {
+            suppliers[i] = null;
+        }
+        for (int i = 0; i < purchaseCount; i++) {
+            purchases[i] = null;
+        }
+        for (int i = 0; i < saleCount; i++) {
+            sales[i] = null;
+        }
+        productCount = 0;
+        supplierCount = 0;
+        purchaseCount = 0;
+        saleCount = 0;
+        lastPurchaseBy = "";
+        lastSaleBy = "";
+        historyCount = 0; // the history starts again too ...
+        log(user, "Cleared all shop data"); // ... and its first line says who cleared it
         save();
     }
 

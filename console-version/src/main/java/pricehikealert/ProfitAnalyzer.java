@@ -173,14 +173,24 @@ public class ProfitAnalyzer {
     /**
      * Returns the supplier record with the lowest latest price for this product.
      * Returns null when fewer than two suppliers have sold it: with one supplier there is nothing to compare.
+     * Deleted suppliers are left out, because the shop can no longer buy from them.
      */
     public PurchaseRecord getCheapestLatestPrice(String productId) {
         PurchaseRecord[] bySupplier = getLatestPricePerSupplier(productId);
-        if (bySupplier.length < 2) {
+        int current = 0;
+        for (int i = 0; i < bySupplier.length; i++) {
+            if (store.findSupplier(bySupplier[i].getSupplierId()) != null) {
+                current++;
+            }
+        }
+        if (current < 2) {
             return null;
         }
         PurchaseRecord cheapest = null;
         for (int i = 0; i < bySupplier.length; i++) {
+            if (store.findSupplier(bySupplier[i].getSupplierId()) == null) {
+                continue;
+            }
             if (cheapest == null || bySupplier[i].getUnitCost() < cheapest.getUnitCost()) {
                 cheapest = bySupplier[i];
             }
