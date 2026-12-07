@@ -419,7 +419,7 @@ function homeDreams() {
         <p class="em-group">Below target margin</p>
         ${below.length ? below.map((p) => `<div class="em-task rose">
             <span class="em-task-main"><b>${esc(p.name)}</b><small>${esc(p.gap)} pts below target · sell at ${esc(p.fix)} for ${target}</small>
-            ${priceBtn(p.id, "Change price")}</span><span class="badge">${esc(p.margin)}</span></div>`).join("")
+            ${priceBtn(p.id, "Change price")}</span><span class="badge ink">${esc(p.margin)}</span></div>`).join("")
           : `<p class="mini-empty">Every product is on target</p>`}
       </section>
     </div>`;
@@ -478,7 +478,7 @@ function costChart(a) {
   if (v.length < 2) return "";
   const avg = parseFloat(a.before.replace("RM", ""));
   // Drawn at about the width it is shown at, so the labels keep their real size.
-  const w = Math.max(300, Math.min(760, ($("page").clientWidth || 360) - (isWide() ? 560 : 32))), h = 190, left = 112, right = 28, top = 30, bottom = 30;   // the left gutter holds the "Avg" tag
+  const w = Math.max(300, Math.min(760, ($("page").clientWidth || 360) - (isWide() ? 560 : 32))), h = 190, left = 122, right = 28, top = 30, bottom = 30;   // the left gutter holds the "Avg" tag
   const lo = Math.min(avg, ...v), hi = Math.max(avg, ...v), pad = (hi - lo) * 0.18 || 1;
   const y = (c) => top + (hi + pad * 0.3 - c) / (hi - lo + pad * 1.3) * (h - top - bottom);
   const x = (i) => left + i * (w - left - right) / (v.length - 1);
@@ -487,8 +487,9 @@ function costChart(a) {
   const before = pts.slice(0, last).map((p) => p.join(",")).join(" ");
   const stops = v.map((c, i) => {
     const now = i === last, [px, py] = pts[i];
+    const beforeJump = i === last - 1;   // the red segment leaves this stop upwards: label it on the left, clear of the line
     return `<circle class="stop ${now ? "now" : ""}" cx="${px}" cy="${py}" r="${now ? 9 : 6.5}"/>
-      <text class="stop-val ${now ? "now" : ""}" x="${px}" y="${(py - (now ? 16 : 13)).toFixed(1)}" text-anchor="middle">${c.toFixed(2)}</text>
+      <text class="stop-val ${now ? "now" : ""}" x="${beforeJump ? (px - 12).toFixed(1) : px}" y="${(beforeJump ? +py - 10 : py - (now ? 16 : 13)).toFixed(1)}" text-anchor="${beforeJump ? "end" : "middle"}">${c.toFixed(2)}</text>
       <text class="stop-x ${now ? "now" : ""}" x="${px}" y="${h - 6}" text-anchor="middle">${now ? "Latest" : "#" + (i + 1)}</text>`;
   }).join("");
   const ya = y(avg).toFixed(1);
@@ -654,7 +655,7 @@ let stockQuery = "";
 
 function drawStock() {
   $("page").innerHTML = `<header class="page-head"><h1 class="page-title">Stock</h1>
-    <p class="page-sub">${data.products.length} products. Red means ${data.dashboard.lowLevel} or fewer left${data.user.owner ? ". Margin uses the latest delivery cost" : ""}</p></header>
+    <p class="page-sub">${data.products.length} products. Amber means ${data.dashboard.lowLevel} or fewer left${data.user.owner ? ". Margin uses the latest delivery cost" : ""}</p></header>
     <label class="search">${icon("search")}<input id="stockSearch" type="search" placeholder="Search by name or ID" value="${esc(stockQuery)}" autocomplete="off" aria-label="Search products"></label>
     <ul class="list" id="stockList">${data.products.map(productRow).join("")}</ul>`;
   let timer;
@@ -857,7 +858,7 @@ async function drawReport() {
     // row: ID, name, price, cost, margin, sold, revenue, below ("yes"/"no"), all formatted by Java
     $("repRows").innerHTML = reply.rows.map((r) => `<li class="row"><div class="row-main"><b>${esc(r[1])}</b>
       <span class="num">${esc(r[0])} · sells at RM${esc(r[2])} · cost ${r[3] === "-" ? "not bought yet" : "RM" + esc(r[3])}</span></div>
-      <div class="row-side"><span class="num ${r[7] === "yes" ? "low" : ""}">${esc(r[4])}</span>
+      <div class="row-side"><span class="num ${r[7] === "yes" ? "below" : ""}">${esc(r[4])}</span>
       <span class="status ${r[7] === "yes" ? "warn-text" : "ok"}">${r[7] === "yes" ? "Below target" : "On target"}</span>
       <span class="num muted">${esc(r[5])} sold · RM${esc(r[6])}</span></div></li>`).join("");
     $("rep").textContent = reply.profit;
