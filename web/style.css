@@ -235,9 +235,9 @@ button.trow:hover { background: var(--raised); }
 .chart .avg-tag text { font-size: 12px; font-weight: 700; fill: var(--text-2); }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: var(--muted); }
 .chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.chart-legend i { display: inline-block; width: 18px; border-top: 4px solid var(--navy); border-radius: 2px; }
-.chart-legend i.avg { border-top: 1.5px dashed var(--muted); }
-.chart-legend i.now { border-top-color: var(--red); }
+.chart-legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; background: var(--navy); }
+.chart-legend i.avg { height: 0; border-radius: 0; background: none; border-top: 1.5px dashed var(--muted); }
+.chart-legend i.now { background: var(--red); }
 
 .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 20px 0; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .facts div { min-width: 0; }
