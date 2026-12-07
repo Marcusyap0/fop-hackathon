@@ -561,3 +561,8 @@ button.trow:active, button.row:active { background: #e9edf4; }
 
 .sup { display: inline-flex; align-items: center; white-space: nowrap; }
 @media (min-width: 1024px) { .fig span { white-space: nowrap; } }
+/* heading row: title and button share the first line, the description runs the full width under them */
+.em-card-head > div { display: contents; }
+.em-card-head h2 { grid-column: 1; grid-row: 1; align-self: center; }
+.em-card-head > button { grid-column: 2; grid-row: 1; }
+.em-card-head > div > p { grid-column: 1 / -1; margin-top: -4px; }
