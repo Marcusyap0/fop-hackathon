@@ -566,3 +566,13 @@ button.trow:active, button.row:active { background: #e9edf4; }
 .em-card-head h2 { grid-column: 1; grid-row: 1; align-self: center; }
 .em-card-head > button { grid-column: 2; grid-row: 1; }
 .em-card-head > div > p { grid-column: 1 / -1; margin-top: -4px; }
+
+/* quieter colour (user, 2026-12-08): red stays on the hike being looked at; counts and data tools are neutral */
+.tab-count, .tab-count.amber { background: var(--navy); }
+@media (min-width: 1024px) {
+  .tab-count, .tab-count.amber { background: rgba(255, 255, 255, .16); }
+  .tab.active .tab-count { background: var(--navy); }
+  .tab-reset, .tab-reset svg.i { color: var(--on-navy-2); }
+}
+.hk-stop::before { border-color: var(--muted); }
+.hk-stop.on::before { border-color: var(--red); }

@@ -175,7 +175,7 @@ Six line colours in a fixed order: blue, green, orange, purple, teal, brown (`li
 ### Named Rules
 **The Yellow Means Selected Rule.** Yellow marks the current selection and nothing else. Never use it for a status, a warning or decoration.
 
-**The One Red Rule.** Red means "price went up" and the money that cost. Low stock is amber. Below target margin is an ink outline. Neither is ever red.
+**The One Red Rule.** Red means "price went up" and the money that cost. Low stock is amber. Below target margin is an ink outline. Neither is ever red. In the hike list only the chosen stop is red; the others are grey rings. Nav counts are navy, and the data tools are grey until armed.
 
 ## Typography
 
