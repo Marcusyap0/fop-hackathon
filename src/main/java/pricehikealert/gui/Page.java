@@ -79,6 +79,20 @@ public abstract class Page extends JPanel implements ActionListener {
         return b;
     }
 
+    /** Adds a second, plain button to the form (e.g. Delete), also wired to actionPerformed. */
+    protected JButton addPlainButton(String label, String text) {
+        JButton b = Theme.button(text, false);
+        b.addActionListener(this);
+        addRow(label, b);
+        return b;
+    }
+
+    /** Asks Yes / No before something that deletes data. */
+    protected boolean confirm(String question) {
+        return javax.swing.JOptionPane.showConfirmDialog(this, question, "Please confirm",
+                javax.swing.JOptionPane.YES_NO_OPTION) == javax.swing.JOptionPane.YES_OPTION;
+    }
+
     protected JTextField field() {
         JTextField f = new JTextField(16);
         f.addActionListener(this); // pressing Enter works like the button
