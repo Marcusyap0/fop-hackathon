@@ -71,7 +71,12 @@ public class WebServer implements HttpHandler {
 
     /** Starts the web server. The port comes from the PORT environment variable (Render sets it) or 8080. */
     public static void main(String[] args) throws IOException {
-        Store store = new Store(new FileManager("data"));
+        FileManager files = new FileManager("data");
+        Store store = new Store(files);
+        if (files.getSkippedLines() > 0) {
+            System.out.println("Skipped " + files.getSkippedLines() + " broken or repeated line(s) in the data folder"
+                    + " (a repeated ID throws DuplicateIdException, which is caught).");
+        }
         ProfitAnalyzer analyzer = new ProfitAnalyzer(store);
         ReportGenerator reports = new ReportGenerator(store, analyzer, "reports");
         AIHelper ai = new AIHelper("config.txt");
