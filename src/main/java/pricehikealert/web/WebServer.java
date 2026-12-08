@@ -74,8 +74,7 @@ public class WebServer implements HttpHandler {
         FileManager files = new FileManager("data");
         Store store = new Store(files);
         if (files.getSkippedLines() > 0) {
-            System.out.println("Skipped " + files.getSkippedLines() + " broken or repeated line(s) in the data folder"
-                    + " (a repeated ID throws DuplicateIdException, which is caught).");
+            System.out.println("Skipped " + files.getSkippedLines() + " line(s) while loading:\n" + files.getSkipNotes());
         }
         ProfitAnalyzer analyzer = new ProfitAnalyzer(store);
         ReportGenerator reports = new ReportGenerator(store, analyzer, "reports");

@@ -18,6 +18,7 @@ public class FileManager {
     private String folder;
     /** Lines that could not be read during the last load (wrong format). */
     private int skippedLines = 0;
+    private String skipNotes = "";
 
     /** Creates a FileManager that works inside the given folder, e.g. "data". */
     public FileManager(String folder) {
@@ -28,6 +29,19 @@ public class FileManager {
         return skippedLines;
     }
 
+    /** Why the skipped lines were skipped: the exception name and message of each (up to 5). */
+    public String getSkipNotes() {
+        return skipNotes;
+    }
+
+    /** Counts a line that could not be loaded and keeps the reason, e.g. a DuplicateIdException. */
+    private void skip(Exception e) {
+        skippedLines++;
+        if (skippedLines <= 5) {
+            skipNotes = skipNotes + e.getClass().getSimpleName() + ": " + e.getMessage() + "\n";
+        }
+    }
+
     // ---------- loading ----------
 
     /**
@@ -36,6 +50,7 @@ public class FileManager {
      */
     public void loadAll(Store store) {
         skippedLines = 0;
+        skipNotes = "";
         loadUsers(store);
         loadProducts(store);
         loadSuppliers(store);
@@ -52,7 +67,7 @@ public class FileManager {
                 String[] f = splitLine(lines[i], 3);
                 store.addHistoryRecord(new HistoryRecord(f[0], f[1], f[2]));
             } catch (Exception e) {
-                skippedLines++;
+                skip(e);
             }
         }
     }
@@ -72,7 +87,7 @@ public class FileManager {
                 }
                 store.addUser(user);
             } catch (Exception e) {
-                skippedLines++;
+                skip(e);
             }
         }
     }
@@ -84,7 +99,7 @@ public class FileManager {
                 String[] f = splitLine(lines[i], 4);
                 store.addProduct(new Product(f[0], f[1], Double.parseDouble(f[2]), Integer.parseInt(f[3])));
             } catch (Exception e) {
-                skippedLines++;
+                skip(e);
             }
         }
     }
@@ -96,7 +111,7 @@ public class FileManager {
                 String[] f = splitLine(lines[i], 3);
                 store.addSupplier(new Supplier(f[0], f[1], f[2]));
             } catch (Exception e) {
-                skippedLines++;
+                skip(e);
             }
         }
     }
@@ -109,7 +124,7 @@ public class FileManager {
                 store.addPurchaseRecord(new PurchaseRecord(f[0], f[1],
                         Integer.parseInt(f[2]), Double.parseDouble(f[3]), f[4]));
             } catch (Exception e) {
-                skippedLines++;
+                skip(e);
             }
         }
     }
@@ -122,7 +137,7 @@ public class FileManager {
                 store.addSaleRecord(new SaleRecord(f[0], Integer.parseInt(f[1]),
                         Double.parseDouble(f[2]), f[3]));
             } catch (Exception e) {
-                skippedLines++;
+                skip(e);
             }
         }
     }
@@ -148,7 +163,7 @@ public class FileManager {
                     throw new InvalidInputException("Unknown setting: " + name);
                 }
             } catch (Exception e) {
-                skippedLines++;
+                skip(e);
             }
         }
         store.loadSettings(target, threshold);

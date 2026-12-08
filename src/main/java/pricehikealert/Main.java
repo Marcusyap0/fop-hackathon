@@ -15,7 +15,11 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
         if (args.length > 0 && args[0].equalsIgnoreCase("console")) {
-            Store store = new Store(new FileManager("data"));
+            FileManager files = new FileManager("data");
+            Store store = new Store(files);
+            if (files.getSkippedLines() > 0) {
+                System.out.println("Skipped " + files.getSkippedLines() + " line(s) while loading:\n" + files.getSkipNotes());
+            }
             ProfitAnalyzer analyzer = new ProfitAnalyzer(store);
             ReportGenerator reports = new ReportGenerator(store, analyzer, "reports");
             AIHelper ai = new AIHelper("config.txt");
