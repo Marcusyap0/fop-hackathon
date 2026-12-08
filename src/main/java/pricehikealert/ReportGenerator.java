@@ -27,7 +27,7 @@ public class ReportGenerator {
     /**
      * The profit report as a table: one row per product with ID, name, price, latest cost, margin,
      * units sold, revenue, and in the last cell "yes" if the margin is below target ("no" if not).
-     * The text report, the web page and the Swing table all show these same rows.
+     * The text report and the web page both show these same rows.
      */
     public String[][] getProfitRows() {
         String[][] rows = new String[store.getProductCount()][8];

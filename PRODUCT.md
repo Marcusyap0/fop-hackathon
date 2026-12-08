@@ -23,7 +23,6 @@ The core of the product (confirmed): **catch the price hike, then write the mess
 
 - A demo of the live site (https://pricehikealert.onrender.com) during the WIX1002 FOP Hackathon (Track 5) viva. Due 2026-12-10.
 - Two roles: Owner (all tools) and Staff (record purchases and sales, view stock). The login is typed, with no one-tap demo login.
-- A Swing desktop version of the same Java back end exists, with its own theme (gui/Theme.java). This web page does not have to match it.
 
 ## Capabilities and Constraints
 

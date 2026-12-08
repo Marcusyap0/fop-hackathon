@@ -348,7 +348,7 @@ form .sheet-info { margin: 0 0 18px; }
 .toast.warn::before { background: #ff5a4e; }
 .toast.error::before { background: #ff5a4e; }
 .toast b { display: block; font-size: 13px; font-weight: 800; color: var(--yellow); margin-bottom: 2px; }
-.toast .code, .sheet-error .code { display: block; margin-top: 4px; font-size: 11px; opacity: .7; }
+.toast .code, .sheet-error .code, #result .code { display: block; margin-top: 4px; font-size: 11px; opacity: .7; }
 .toast-undo { display: block; margin-top: 10px; min-height: 40px; padding: 0 18px; border-radius: 6px; border: 0; background: #fff; color: var(--navy); font: 800 14px var(--font); cursor: pointer; }
 @keyframes toastIn { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (min-width: 1024px) { .toast { bottom: 24px; left: auto; right: 24px; max-width: 400px; } }

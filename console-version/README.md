@@ -1,7 +1,7 @@
 # PriceHikeAlert - console version
 
 The same Java back end as the main PriceHikeAlert project, with only the text menu (Scanner), so the code
-is easy to read and everything runs in the terminal. No Swing and no web page.
+is easy to read and everything runs in the terminal. No web page.
 
 ## How to run
 

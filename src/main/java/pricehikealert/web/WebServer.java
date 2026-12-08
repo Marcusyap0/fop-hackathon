@@ -35,7 +35,7 @@ import pricehikealert.User;
 /**
  * WebServer - the web version of the GUI. It uses Java's built-in HttpServer to
  * (1) send the web page files in the "web" folder, and
- * (2) answer the page's requests under /api/ by calling the same back-end classes as Swing.
+ * (2) answer the page's requests under /api/ by calling the back-end classes (Store, ProfitAnalyzer, ReportGenerator, NegotiationAssistant).
  * The page (JavaScript) only shows data and sends input; every rule and calculation is done here in Java.
  * Replies are JSON text built with String methods. Several requests run at once, but every
  * read or change of the shop's arrays happens inside synchronized (this), so two visitors can

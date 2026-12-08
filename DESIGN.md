@@ -138,7 +138,7 @@ The shop's suppliers read like a transit network. Each supplier is a coloured li
 
 A deep navy rail holds the navigation. The work area is plain white, split by thin hairlines, with no floating cards. Signage yellow marks only the thing you have selected. One typeface, Overpass, does all the work, with tabular figures so numbers line up.
 
-This is the web look only. The Swing desktop app (`gui/Theme.java`) keeps its own look and does not follow this file.
+This is the look of the program's only GUI, the web page.
 
 **Key Characteristics:**
 - Navy rail on the left (computer) or navy top bar plus bottom tab bar (phone).

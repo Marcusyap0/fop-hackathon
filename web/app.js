@@ -102,7 +102,7 @@ async function api(action, params = {}) {
 function toast(kind, text, title, extra = {}) {
   const t = $("toast");
   t.className = "toast " + kind;
-  t.innerHTML = (title ? "<b>" + esc(title) + "</b>" : "") + esc(text)
+  t.innerHTML = (title ? "<b>" + esc(title) + "</b>" : "") + esc(text) + (extra.code || "")
     + (extra.undo ? `<button class="toast-undo" type="button" id="undoBtn">Undo</button>` : "");
   if (extra.undo) $("undoBtn").addEventListener("click", () => cancelRecord(extra.undo));
   clearTimeout(toast.timer);
@@ -125,8 +125,13 @@ function errorTitle(e) {
   return ERROR_TITLES[e.error] || "Something went wrong";
 }
 
+// Small print with the custom exception Java threw and caught (shown for the course demo).
+function errorCode(e) {
+  return e.error && e.message !== "Please log in again." ? `<span class="code">${esc(e.error)}</span>` : "";
+}
+
 function showError(e) {
-  toast("error", e.message || "Something went wrong.", errorTitle(e));
+  toast("error", e.message || "Something went wrong.", errorTitle(e), { code: errorCode(e) });
 }
 
 async function cancelRecord(record) {
@@ -749,7 +754,7 @@ function formPage(heading, sub, fields, buttonText, action, after) {
       // the error stays next to the form that caused it
       $("result").className = "result error";
       $("result").setAttribute("role", "alert");
-      $("result").innerHTML = `<b>${esc(errorTitle(e))}</b>${esc(e.message || "Something went wrong.")}`;
+      $("result").innerHTML = `<b>${esc(errorTitle(e))}</b>${esc(e.message || "Something went wrong.")}${errorCode(e)}`;
     }
     button.disabled = false;
     button.removeAttribute("aria-busy");
@@ -1026,7 +1031,7 @@ function drawSheet(keepProduct) {
       await refresh();
     } catch (e) {
       // shown inside the sheet, so it never covers the Save button on a phone
-      $("recError").innerHTML = `<b>${esc(errorTitle(e))}</b>${esc(e.message || "Something went wrong.")}`;
+      $("recError").innerHTML = `<b>${esc(errorTitle(e))}</b>${esc(e.message || "Something went wrong.")}${errorCode(e)}`;
       $("recError").classList.remove("hidden");
       button.disabled = false;
       button.removeAttribute("aria-busy");

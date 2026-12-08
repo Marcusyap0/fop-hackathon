@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds console-version/: a second NetBeans project with only the Java back end and the text menu
-# (no Swing, no web page). It copies the back-end classes from this project, so after changing the
+# (no web page). It copies the back-end classes from this project, so after changing the
 # back end, run this script again: ./make-console-version.sh
 set -e
 cd "$(dirname "$0")"
@@ -9,7 +9,7 @@ SRC=src/main/java/pricehikealert
 
 mkdir -p "$OUT/src/main/java/pricehikealert" "$OUT/src/test/java/pricehikealert" "$OUT/data"
 
-# Every back-end class except Main (Main opens the Swing GUI; the console version has its own Main below).
+# Every back-end class except Main (Main opens the web GUI; the console version has its own Main below).
 for f in "$SRC"/*.java; do
     [ "$(basename "$f")" = "Main.java" ] && continue
     cp "$f" "$OUT/src/main/java/pricehikealert/"
@@ -60,7 +60,7 @@ cat > "$OUT/README.md" <<'MD'
 # PriceHikeAlert - console version
 
 The same Java back end as the main PriceHikeAlert project, with only the text menu (Scanner), so the code
-is easy to read and everything runs in the terminal. No Swing and no web page.
+is easy to read and everything runs in the terminal. No web page.
 
 ## How to run
 
