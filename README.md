@@ -5,7 +5,7 @@ WIX1002 FOP Hackathon - Track 5: Business & Productivity - SDG 8 (Decent Work an
 A Java program for small retail shops. Java works out which products are losing profit because a
 supplier raised the price; AI explains the numbers in plain words and drafts a message to the supplier.
 
-Project report: [PDF](Report/G04_T5_PriceHikeAlert_Report.pdf) / [Word](Report/G04_T5_PriceHikeAlert_Report.docx). Demo video: https://drive.google.com/file/d/1p87H6WeouJUECSpNRSqnsbcFPZ8ZbIM3/view?usp=sharing
+Project report: [Report/G04_T5_PriceHikeAlert_Report.pdf](Report/G04_T5_PriceHikeAlert_Report.pdf). Demo video: https://drive.google.com/file/d/1p87H6WeouJUECSpNRSqnsbcFPZ8ZbIM3/view?usp=sharing
 
 All Java files in one folder: [`Java source code/`](Java%20source%20code/) (copy for reading; NetBeans uses `src/main/java`).
 
