@@ -5,6 +5,8 @@ WIX1002 FOP Hackathon - Track 5: Business & Productivity - SDG 8 (Decent Work an
 A Java program for small retail shops. Java works out which products are losing profit because a
 supplier raised the price; AI explains the numbers in plain words and drafts a message to the supplier.
 
+All Java files in one folder: [`Java source code/`](Java%20source%20code/) (copy for reading; NetBeans uses `src/main/java`).
+
 ## How to run (NetBeans)
 
 1. File > Open Project, choose this folder (it is a Maven project, no extra libraries).
